@@ -231,3 +231,35 @@ class EvaluadorLinea(models.Model):
 
     def __str__(self):
         return f'{self.id_usuario.email} - {self.id_linea.nombre}'
+
+class Evaluacion(models.Model):
+    id_evaluacion = models.AutoField(primary_key=True)
+
+    id_asignacion = models.ForeignKey(
+        AsignacionEvaluador,
+        on_delete=models.PROTECT,
+        db_column='id_asignacion',
+        related_name='evaluaciones'
+    )
+
+    id_version = models.ForeignKey(
+        VersionArticulo,
+        on_delete=models.PROTECT,
+        db_column='id_version',
+        related_name='evaluaciones'
+    )
+
+    comentarios = models.TextField()
+    calificaciones_por_dimension = models.JSONField(default=list, blank=True)
+    decision = models.CharField(max_length=50)
+    fecha_evaluacion = models.DateTimeField(default=timezone.now)
+    estado_evaluacion = models.CharField(max_length=50)
+    tipo_evaluacion = models.CharField(max_length=50)
+
+    class Meta:
+        db_table = 'evaluacion'
+        verbose_name = 'Evaluación'
+        verbose_name_plural = 'Evaluaciones'
+
+    def __str__(self):
+        return f'Evaluación {self.id_evaluacion}'
