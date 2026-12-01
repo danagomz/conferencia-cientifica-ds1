@@ -8,6 +8,7 @@ from conferencias.tests_lineas import crear_conferencia, usuario_con_rol
 
 from .evaluaciones import (
     MENSAJE_NO_ACEPTADA,
+    MENSAJE_SIN_ACCESO_EVALUACIONES,
     MENSAJE_NO_ASIGNADO,
     MENSAJE_SIN_VERSION,
     MENSAJE_VERSION_INVALIDA,
@@ -276,12 +277,6 @@ class ConsultarEvaluacionTests(APITestCase):
         self.client.force_authenticate(self.eva1)
         self.assertFalse(self.client.get(self.url).json()['plazo_evaluacion_abierto'])
 
-    def test_quien_no_es_evaluador_del_articulo_no_puede_consultar(self):
-        self.evaluar(self.a1, 'ACEPTAR')
-        for usuario in (self.autor, usuario_con_rol('ajeno@x.co', 'COMITE')):
-            self.client.force_authenticate(usuario)
-            self.assertEqual(self.client.get(self.url).status_code, 403)
-
     def test_exige_sesion_iniciada(self):
         self.assertEqual(self.client.get(self.url).status_code, 401)
 
@@ -341,3 +336,76 @@ class AceptarEvaluacionTests(APITestCase):
         self.assertEqual(self.client.post(self.url_aceptar).status_code, 401)
         self.client.force_authenticate(self.evaluador)
         self.assertEqual(self.client.post('/api/articulos/99999/evaluaciones/aceptar/').status_code, 404)
+
+
+class AccesoEvaluacionesPorRolTests(APITestCase):
+    """SDGC-229: acceso a las evaluaciones según el rol; el autor no ve a los jurados."""
+
+    def setUp(self):
+        self.conf = crear_conferencia()
+        linea = LineaTematica.objects.create(id_conferencia=self.conf, nombre='IA')
+        self.autor = usuario_con_rol('autor@x.co', 'AUTOR')
+        self.otro_autor = usuario_con_rol('otroautor@x.co', 'AUTOR')
+        self.admin = usuario_con_rol('admin@x.co', 'ADMIN')
+        self.comite = usuario_con_rol('comite@x.co', 'COMITE')
+        self.eva = usuario_con_rol('eva@x.co', 'COMITE')
+        self.articulo = crear_articulo(self.conf, linea, self.autor)
+        self.version = crear_version(self.articulo, self.autor)
+        self.asignacion = AsignacionEvaluador.objects.create(
+            id_articulo=self.articulo, id_evaluador=self.eva, id_usuario_asigna=self.admin,
+            estado_asignacion=AsignacionEvaluador.ESTADO_ACEPTADA,
+        )
+        Evaluacion.objects.create(
+            id_asignacion=self.asignacion, id_version=self.version, comentarios='c',
+            decision='ACEPTAR', estado_evaluacion='REGISTRADA', tipo_evaluacion='INDIVIDUAL',
+            calificaciones_por_dimension=[{'dimension': 'Claridad', 'calificacion': 4}],
+        )
+        self.url = f'/api/articulos/{self.articulo.pk}/evaluaciones/'
+
+    def test_administrador_ve_todas_las_evaluaciones_identificando_la_asignacion(self):
+        self.client.force_authenticate(self.admin)
+        cuerpo = self.client.get(self.url).json()
+        self.assertEqual(cuerpo['total'], 1)
+        self.assertEqual(cuerpo['evaluaciones'][0]['id_asignacion'], self.asignacion.pk)
+
+    def test_comite_no_asignado_ve_todas_las_evaluaciones(self):
+        self.client.force_authenticate(self.comite)
+        cuerpo = self.client.get(self.url).json()
+        self.assertEqual(cuerpo['total'], 1)
+        self.assertEqual(cuerpo['evaluaciones'][0]['decision'], 'ACEPTAR')
+
+    def test_autor_del_articulo_ve_las_evaluaciones_sin_identificar_al_jurado(self):
+        self.client.force_authenticate(self.autor)
+        respuesta = self.client.get(self.url)
+        self.assertEqual(respuesta.status_code, 200)
+        cuerpo = respuesta.json()
+        self.assertEqual(cuerpo['total'], 1)
+        evaluacion = cuerpo['evaluaciones'][0]
+        self.assertEqual(evaluacion['decision'], 'ACEPTAR')
+        self.assertNotIn('id_asignacion', evaluacion)
+        self.assertNotIn(self.eva.email, str(cuerpo))
+
+    def test_autor_de_otro_articulo_no_puede_consultar(self):
+        self.client.force_authenticate(self.otro_autor)
+        respuesta = self.client.get(self.url)
+        self.assertEqual(respuesta.status_code, 403)
+        self.assertEqual(respuesta.json()['detail'], MENSAJE_SIN_ACCESO_EVALUACIONES)
+
+    def test_evaluador_asignado_conserva_la_regla_de_evaluar_primero(self):
+        otra = usuario_con_rol('eva2@x.co', 'COMITE')
+        AsignacionEvaluador.objects.create(
+            id_articulo=self.articulo, id_evaluador=otra, id_usuario_asigna=self.admin,
+        )
+        self.client.force_authenticate(otra)
+        self.assertEqual(self.client.get(self.url).json()['total'], 0)
+
+    def test_articulo_inexistente_o_sin_sesion(self):
+        self.client.force_authenticate(self.admin)
+        self.assertEqual(self.client.get('/api/articulos/99999/evaluaciones/').status_code, 404)
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get(self.url).status_code, 401)
+
+    def test_solo_el_evaluador_asignado_puede_registrar(self):
+        for usuario in (self.admin, self.comite, self.autor):
+            self.client.force_authenticate(usuario)
+            self.assertEqual(self.client.post(self.url, datos(), format='json').status_code, 403)

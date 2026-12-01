@@ -17,7 +17,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import AsignacionEvaluador, Evaluacion
-from .permisos_detalle import MENSAJE_NO_DISPONIBLE
+from .permisos_consulta import es_autor, ve_todos_los_articulos
+from .permisos_detalle import MENSAJE_NO_DISPONIBLE, puede_ver_articulo
 from .plazo_evaluacion import plazo_evaluacion_abierto, validar_plazo_evaluacion
 from .queries import consultar_articulos
 
@@ -33,6 +34,7 @@ CALIFICACION_MINIMA = 1
 CALIFICACION_MAXIMA = 5
 
 MENSAJE_NO_ASIGNADO = 'Solo los evaluadores asignados a este artículo pueden evaluarlo.'
+MENSAJE_SIN_ACCESO_EVALUACIONES = 'No tienes permiso para consultar las evaluaciones de este artículo.'
 MENSAJE_NO_ACEPTADA = 'Debes aceptar la evaluación de este artículo antes de registrarla.'
 MENSAJE_SIN_VERSION = 'El artículo aún no tiene una versión para evaluar.'
 MENSAJE_VERSION_INVALIDA = 'La versión indicada no pertenece a este artículo.'
@@ -151,36 +153,37 @@ class EvaluacionesArticuloView(APIView):
 
     def get(self, request, pk):
         articulo = self._articulo(pk)
-        asignacion = asignacion_del_evaluador(articulo, request.user)
-        if asignacion is None:
-            raise PermissionDenied(MENSAJE_NO_ASIGNADO)
+        usuario = request.user
+        asignacion = asignacion_del_evaluador(articulo, usuario)
 
-        evaluaciones_propias = Evaluacion.objects.filter(
-            id_asignacion=asignacion,
-            id_version__id_articulo=articulo,
+        todas = (
+            Evaluacion.objects.filter(id_version__id_articulo=articulo)
+            .select_related('id_version')
+            .order_by('-fecha_evaluacion')
         )
 
-        # SDGC-226: solo después de registrar una evaluación propia
-        # puede consultar las evaluaciones de los demás jurados.
-        if evaluaciones_propias.exists():
-            evaluaciones = (
-                Evaluacion.objects.filter(id_version__id_articulo=articulo)
-                .select_related('id_version')
-                .order_by('-fecha_evaluacion')
-            )
+        if asignacion is not None:
+            # Evaluador asignado (SDGC-226): solo después de registrar una evaluación propia
+            # puede consultar las de los demás jurados, sin identificarlos.
+            propias = todas.filter(id_asignacion=asignacion)
+            evaluaciones = todas if propias.exists() else propias
+            ocultar = lambda e: e.id_asignacion_id != asignacion.id_asignacion
+        elif ve_todos_los_articulos(usuario):
+            # SDGC-229: administrador y comité consultan todas las evaluaciones del artículo.
+            evaluaciones = todas
+            ocultar = lambda e: False
+        elif es_autor(usuario) and puede_ver_articulo(usuario, articulo):
+            # SDGC-229: el autor ve las evaluaciones de su artículo, sin identificar a los jurados.
+            evaluaciones = todas
+            ocultar = lambda e: True
         else:
-            evaluaciones = evaluaciones_propias.select_related(
-                'id_version'
-            ).order_by('-fecha_evaluacion')
+            raise PermissionDenied(MENSAJE_SIN_ACCESO_EVALUACIONES)
 
         datos = []
         for evaluacion in evaluaciones:
             resultado = datos_de_evaluacion(evaluacion)
-
-            # No exponer la asignación de otros evaluadores.
-            if evaluacion.id_asignacion_id != asignacion.id_asignacion:
+            if ocultar(evaluacion):
                 resultado.pop('id_asignacion', None)
-
             datos.append(resultado)
 
         return Response(
