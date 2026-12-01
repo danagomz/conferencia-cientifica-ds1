@@ -136,7 +136,7 @@ def datos_de_evaluacion(evaluacion):
 
 
 class EvaluacionesArticuloView(APIView):
-    """/api/articulos/<id>/evaluaciones/ - POST registra y GET consulta la evaluación propia."""
+    """/api/articulos/<id>/evaluaciones/ - POST registra y GET consulta las evaluaciones autorizadas."""
 
     permission_classes = [IsAuthenticated]
 
@@ -146,23 +146,47 @@ class EvaluacionesArticuloView(APIView):
             raise NotFound(MENSAJE_NO_DISPONIBLE)
         return articulo
 
+
     def get(self, request, pk):
         articulo = self._articulo(pk)
         asignacion = asignacion_del_evaluador(articulo, request.user)
         if asignacion is None:
             raise PermissionDenied(MENSAJE_NO_ASIGNADO)
 
-        evaluaciones = (
-            Evaluacion.objects.filter(id_asignacion=asignacion)
-            .select_related('id_version')
-            .order_by('-fecha_evaluacion')
+        evaluaciones_propias = Evaluacion.objects.filter(
+            id_asignacion=asignacion,
+            id_version__id_articulo=articulo,
         )
+
+        # SDGC-226: solo después de registrar una evaluación propia
+        # puede consultar las evaluaciones de los demás jurados.
+        if evaluaciones_propias.exists():
+            evaluaciones = (
+                Evaluacion.objects.filter(id_version__id_articulo=articulo)
+                .select_related('id_version')
+                .order_by('-fecha_evaluacion')
+            )
+        else:
+            evaluaciones = evaluaciones_propias.select_related(
+                'id_version'
+            ).order_by('-fecha_evaluacion')
+
+        datos = []
+        for evaluacion in evaluaciones:
+            resultado = datos_de_evaluacion(evaluacion)
+
+            # No exponer la asignación de otros evaluadores.
+            if evaluacion.id_asignacion_id != asignacion.id_asignacion:
+                resultado.pop('id_asignacion', None)
+
+            datos.append(resultado)
+
         return Response(
             {
                 'articulo': {'id': articulo.pk, 'titulo': articulo.titulo},
                 'plazo_evaluacion_abierto': plazo_evaluacion_abierto(articulo),
-                'total': len(evaluaciones),
-                'evaluaciones': [datos_de_evaluacion(e) for e in evaluaciones],
+                'total': len(datos),
+                'evaluaciones': datos,
             }
         )
 

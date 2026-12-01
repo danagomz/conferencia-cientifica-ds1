@@ -40,7 +40,7 @@ def datos(**cambios):
 
 
 class RegistrarEvaluacionTests(APITestCase):
-    """SDGC-214: registrar la evaluación de un artículo."""
+    """SDGC-214 y SDGC-226: consulta de evaluaciones propias y del artículo."""
 
     def setUp(self):
         self.conf = crear_conferencia()
@@ -220,21 +220,51 @@ class ConsultarEvaluacionTests(APITestCase):
             calificaciones_por_dimension=[{'dimension': 'Claridad', 'calificacion': 4}],
         )
 
-    def test_sin_evaluacion_devuelve_lista_vacia_y_plazo_abierto(self):
+
+    def test_sin_evaluacion_propia_no_puede_consultar_evaluaciones_de_otros(self):
+        # El segundo evaluador ya registró su evaluación.
+        self.evaluar(self.a2, 'RECHAZAR')
+
+        # El primero todavía no ha registrado la suya.
         self.client.force_authenticate(self.eva1)
-        cuerpo = self.client.get(self.url).json()
+        respuesta = self.client.get(self.url)
+        cuerpo = respuesta.json()
+
+        self.assertEqual(respuesta.status_code, 200)
         self.assertEqual(cuerpo['total'], 0)
         self.assertEqual(cuerpo['evaluaciones'], [])
         self.assertTrue(cuerpo['plazo_evaluacion_abierto'])
 
-    def test_devuelve_solo_las_evaluaciones_del_propio_evaluador(self):
-        self.evaluar(self.a1, 'ACEPTAR')
-        self.evaluar(self.a2, 'RECHAZAR')
+
+
+    def test_despues_de_evaluar_consulta_todas_las_evaluaciones_sin_identificar_a_otros_jurados(self):
+        propia = self.evaluar(self.a1, 'ACEPTAR')
+        ajena = self.evaluar(self.a2, 'RECHAZAR')
+
         self.client.force_authenticate(self.eva1)
-        cuerpo = self.client.get(self.url).json()
-        self.assertEqual(cuerpo['total'], 1)
-        self.assertEqual(cuerpo['evaluaciones'][0]['decision'], 'ACEPTAR')
-        self.assertEqual(cuerpo['evaluaciones'][0]['numero_version'], 1)
+        respuesta = self.client.get(self.url)
+        cuerpo = respuesta.json()
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(cuerpo['total'], 2)
+
+        ids = {evaluacion['id_evaluacion'] for evaluacion in cuerpo['evaluaciones']}
+        self.assertEqual(ids, {propia.id_evaluacion, ajena.id_evaluacion})
+
+        evaluacion_propia = next(
+            e for e in cuerpo['evaluaciones']
+            if e['id_evaluacion'] == propia.id_evaluacion
+        )
+        evaluacion_ajena = next(
+            e for e in cuerpo['evaluaciones']
+            if e['id_evaluacion'] == ajena.id_evaluacion
+        )
+
+        self.assertEqual(evaluacion_propia['decision'], 'ACEPTAR')
+        self.assertEqual(evaluacion_ajena['decision'], 'RECHAZAR')
+        self.assertIn('id_asignacion', evaluacion_propia)
+        self.assertNotIn('id_asignacion', evaluacion_ajena)
+
 
     def test_indica_si_el_plazo_ya_cerro(self):
         ahora = timezone.now()
