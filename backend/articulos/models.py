@@ -153,6 +153,7 @@ class AsignacionEvaluador(models.Model):
     """Asociación entre un artículo y un evaluador del comité científico (HU-015, SDGC-201)."""
 
     ESTADO_ASIGNADA = 'ASIGNADA'
+    ESTADO_ACEPTADA = 'ACEPTADA'  # SDGC-222: el evaluador aceptó evaluar el artículo
 
     id_asignacion = models.AutoField(primary_key=True)
 

@@ -7,8 +7,8 @@
   muestran las de otros jurados: esa consulta y sus reglas de acceso se hacen en SDGC-226 y
   SDGC-229.
 
-Antes de guardar se valida el plazo de evaluación (SDGC-220). La validación de que la
-asignación esté aceptada se agrega en SDGC-222.
+Antes de guardar se valida que el evaluador esté asignado y haya aceptado evaluar el
+artículo (SDGC-222) y que el plazo de evaluación esté abierto (SDGC-220).
 """
 from rest_framework import serializers, status
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
@@ -33,9 +33,11 @@ CALIFICACION_MINIMA = 1
 CALIFICACION_MAXIMA = 5
 
 MENSAJE_NO_ASIGNADO = 'Solo los evaluadores asignados a este artículo pueden evaluarlo.'
+MENSAJE_NO_ACEPTADA = 'Debes aceptar la evaluación de este artículo antes de registrarla.'
 MENSAJE_SIN_VERSION = 'El artículo aún no tiene una versión para evaluar.'
 MENSAJE_VERSION_INVALIDA = 'La versión indicada no pertenece a este artículo.'
 MENSAJE_YA_EVALUADA = 'Ya registraste tu evaluación de esta versión del artículo.'
+MENSAJE_ACEPTADA = 'Aceptaste evaluar este artículo.'
 MENSAJE_REGISTRADA = 'Evaluación registrada correctamente.'
 
 
@@ -197,6 +199,10 @@ class EvaluacionesArticuloView(APIView):
         if asignacion is None:
             raise PermissionDenied(MENSAJE_NO_ASIGNADO)
 
+        # SDGC-222: solo evalúa quien, estando asignado, aceptó evaluar el artículo.
+        if asignacion.estado_asignacion != AsignacionEvaluador.ESTADO_ACEPTADA:
+            raise PermissionDenied(MENSAJE_NO_ACEPTADA)
+
         # SDGC-220: la evaluación solo se registra dentro del plazo de evaluación.
         validar_plazo_evaluacion(articulo)
 
@@ -222,3 +228,21 @@ class EvaluacionesArticuloView(APIView):
             {'mensaje': MENSAJE_REGISTRADA, 'evaluacion': datos_de_evaluacion(evaluacion)},
             status=status.HTTP_201_CREATED,
         )
+
+
+class AceptarEvaluacionView(APIView):
+    """/api/articulos/<id>/evaluaciones/aceptar/ - el evaluador asignado acepta evaluar (SDGC-222)."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk):
+        articulo = consultar_articulos().filter(pk=pk).first()
+        if articulo is None:
+            raise NotFound(MENSAJE_NO_DISPONIBLE)
+        asignacion = asignacion_del_evaluador(articulo, request.user)
+        if asignacion is None:
+            raise PermissionDenied(MENSAJE_NO_ASIGNADO)
+        if asignacion.estado_asignacion != AsignacionEvaluador.ESTADO_ACEPTADA:
+            asignacion.estado_asignacion = AsignacionEvaluador.ESTADO_ACEPTADA
+            asignacion.save(update_fields=['estado_asignacion'])
+        return Response({'mensaje': MENSAJE_ACEPTADA, 'estado_asignacion': asignacion.estado_asignacion})

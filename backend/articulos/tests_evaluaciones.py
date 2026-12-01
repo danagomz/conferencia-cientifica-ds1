@@ -7,6 +7,7 @@ from conferencias.models import LineaTematica, Plazo
 from conferencias.tests_lineas import crear_conferencia, usuario_con_rol
 
 from .evaluaciones import (
+    MENSAJE_NO_ACEPTADA,
     MENSAJE_NO_ASIGNADO,
     MENSAJE_SIN_VERSION,
     MENSAJE_VERSION_INVALIDA,
@@ -52,6 +53,7 @@ class RegistrarEvaluacionTests(APITestCase):
         self.v1 = crear_version(self.articulo, self.autor)
         self.asignacion = AsignacionEvaluador.objects.create(
             id_articulo=self.articulo, id_evaluador=self.evaluador, id_usuario_asigna=self.otro,
+            estado_asignacion=AsignacionEvaluador.ESTADO_ACEPTADA,
         )
         ahora = timezone.now()
         Plazo.objects.create(
@@ -282,3 +284,60 @@ class ConsultarEvaluacionTests(APITestCase):
 
     def test_exige_sesion_iniciada(self):
         self.assertEqual(self.client.get(self.url).status_code, 401)
+
+
+class AceptarEvaluacionTests(APITestCase):
+    """SDGC-222: solo evalúa el evaluador asignado que aceptó evaluar el artículo."""
+
+    def setUp(self):
+        self.conf = crear_conferencia()
+        linea = LineaTematica.objects.create(id_conferencia=self.conf, nombre='IA')
+        self.autor = usuario_con_rol('autor@x.co', 'AUTOR')
+        self.evaluador = usuario_con_rol('eva@x.co', 'COMITE')
+        self.otro = usuario_con_rol('otro@x.co', 'COMITE')
+        self.articulo = crear_articulo(self.conf, linea, self.autor)
+        crear_version(self.articulo, self.autor)
+        self.asignacion = AsignacionEvaluador.objects.create(
+            id_articulo=self.articulo, id_evaluador=self.evaluador, id_usuario_asigna=self.otro,
+        )
+        ahora = timezone.now()
+        Plazo.objects.create(
+            id_conferencia=self.conf, tipo_plazo=Plazo.EVALUACION,
+            fecha_inicio=ahora - timedelta(days=2), fecha_fin=ahora + timedelta(days=5),
+        )
+        self.url = f'/api/articulos/{self.articulo.pk}/evaluaciones/'
+        self.url_aceptar = self.url + 'aceptar/'
+        self.client.force_authenticate(self.evaluador)
+
+    def test_asignado_que_no_ha_aceptado_no_puede_registrar(self):
+        respuesta = self.client.post(self.url, datos(), format='json')
+        self.assertEqual(respuesta.status_code, 403)
+        self.assertEqual(respuesta.json()['detail'], MENSAJE_NO_ACEPTADA)
+        self.assertEqual(Evaluacion.objects.count(), 0)
+
+    def test_despues_de_aceptar_puede_registrar(self):
+        self.assertEqual(self.client.post(self.url_aceptar).status_code, 200)
+        self.asignacion.refresh_from_db()
+        self.assertEqual(self.asignacion.estado_asignacion, AsignacionEvaluador.ESTADO_ACEPTADA)
+        self.assertEqual(self.client.post(self.url, datos(), format='json').status_code, 201)
+
+    def test_aceptar_dos_veces_no_falla(self):
+        self.client.post(self.url_aceptar)
+        self.assertEqual(self.client.post(self.url_aceptar).status_code, 200)
+
+    def test_no_asignado_no_puede_aceptar_ni_evaluar(self):
+        self.client.force_authenticate(self.otro)
+        self.assertEqual(self.client.post(self.url_aceptar).status_code, 403)
+        respuesta = self.client.post(self.url, datos(), format='json')
+        self.assertEqual(respuesta.status_code, 403)
+        self.assertEqual(respuesta.json()['detail'], MENSAJE_NO_ASIGNADO)
+
+    def test_autor_no_puede_aceptar(self):
+        self.client.force_authenticate(self.autor)
+        self.assertEqual(self.client.post(self.url_aceptar).status_code, 403)
+
+    def test_aceptar_exige_sesion_y_articulo_existente(self):
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.post(self.url_aceptar).status_code, 401)
+        self.client.force_authenticate(self.evaluador)
+        self.assertEqual(self.client.post('/api/articulos/99999/evaluaciones/aceptar/').status_code, 404)
