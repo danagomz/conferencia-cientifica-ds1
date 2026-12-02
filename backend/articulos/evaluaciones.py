@@ -53,6 +53,17 @@ def cumple_mayoria_aceptacion(articulo):
 
     return aceptaciones >= 2
 
+def cumple_mayoria_rechazo(articulo):
+    """Indica si al menos dos evaluadores rechazaron la versión original."""
+
+    rechazos = Evaluacion.objects.filter(
+        id_version__id_articulo=articulo,
+        id_version__tipo_version='ORIGINAL',
+        decision=DECISION_RECHAZAR,
+    ).count()
+
+    return rechazos >= 2
+
 
 class CalificacionDimensionSerializer(serializers.Serializer):
     """Calificación de una dimensión: {"dimension": "Originalidad", "calificacion": 4}."""
