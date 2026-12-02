@@ -42,6 +42,17 @@ MENSAJE_YA_EVALUADA = 'Ya registraste tu evaluación de esta versión del artíc
 MENSAJE_ACEPTADA = 'Aceptaste evaluar este artículo.'
 MENSAJE_REGISTRADA = 'Evaluación registrada correctamente.'
 
+def cumple_mayoria_aceptacion(articulo):
+    """Indica si al menos dos evaluadores aceptaron la versión original."""
+
+    aceptaciones = Evaluacion.objects.filter(
+        id_version__id_articulo=articulo,
+        id_version__tipo_version='ORIGINAL',
+        decision=DECISION_ACEPTAR,
+    ).count()
+
+    return aceptaciones >= 2
+
 
 class CalificacionDimensionSerializer(serializers.Serializer):
     """Calificación de una dimensión: {"dimension": "Originalidad", "calificacion": 4}."""

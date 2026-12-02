@@ -7,6 +7,7 @@ from conferencias.models import LineaTematica, Plazo
 from conferencias.tests_lineas import crear_conferencia, usuario_con_rol
 
 from .evaluaciones import (
+    cumple_mayoria_aceptacion,
     MENSAJE_NO_ACEPTADA,
     MENSAJE_SIN_ACCESO_EVALUACIONES,
     MENSAJE_NO_ASIGNADO,
@@ -449,3 +450,58 @@ class AccesoEvaluacionesPorRolTests(APITestCase):
         for usuario in (self.admin, self.comite, self.autor):
             self.client.force_authenticate(usuario)
             self.assertEqual(self.client.post(self.url, datos(), format='json').status_code, 403)
+
+    def test_una_aceptacion_no_cumple_mayoria(self):
+        self.assertFalse(cumple_mayoria_aceptacion(self.articulo))
+
+    def test_dos_aceptaciones_cumplen_mayoria(self):
+        self.crear_evaluacion_adicional('ACEPTAR')
+
+        self.assertTrue(cumple_mayoria_aceptacion(self.articulo))
+
+    def test_tres_aceptaciones_cumplen_mayoria(self):
+        self.crear_evaluacion_adicional('ACEPTAR')
+
+        otro_evaluador = usuario_con_rol('eva3@x.co', 'COMITE')
+        asignacion = AsignacionEvaluador.objects.create(
+            id_articulo=self.articulo,
+            id_evaluador=otro_evaluador,
+            id_usuario_asigna=self.admin,
+            estado_asignacion=AsignacionEvaluador.ESTADO_ACEPTADA,
+        )
+        Evaluacion.objects.create(
+            id_asignacion=asignacion,
+            id_version=self.version,
+            comentarios='Evaluación adicional',
+            decision='ACEPTAR',
+            estado_evaluacion='REGISTRADA',
+            tipo_evaluacion='INDIVIDUAL',
+            calificaciones_por_dimension=[],
+        )
+
+        self.assertTrue(cumple_mayoria_aceptacion(self.articulo))
+
+    def test_aceptaciones_de_version_corregida_no_cuentan(self):
+        version_corregida = crear_version(
+            self.articulo, self.autor, numero=2
+        )
+
+        for correo in ('eva2@x.co', 'eva3@x.co'):
+            evaluador = usuario_con_rol(correo, 'COMITE')
+            asignacion = AsignacionEvaluador.objects.create(
+                id_articulo=self.articulo,
+                id_evaluador=evaluador,
+                id_usuario_asigna=self.admin,
+                estado_asignacion=AsignacionEvaluador.ESTADO_ACEPTADA,
+            )
+            Evaluacion.objects.create(
+                id_asignacion=asignacion,
+                id_version=version_corregida,
+                comentarios='Evaluación de versión corregida',
+                decision='ACEPTAR',
+                estado_evaluacion='REGISTRADA',
+                tipo_evaluacion='INDIVIDUAL',
+                calificaciones_por_dimension=[],
+            )
+
+        self.assertFalse(cumple_mayoria_aceptacion(self.articulo))
