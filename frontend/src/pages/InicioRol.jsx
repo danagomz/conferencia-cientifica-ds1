@@ -41,6 +41,10 @@ export function InicioRol({ rol }) {
 
   const opcionesAdministracion = [
     {
+      texto: "Mis evaluaciones",
+      ruta: "/gestion/articulos",
+    },
+    {
       texto: "Consultar artículos",
       ruta: "/gestion/articulos",
     },

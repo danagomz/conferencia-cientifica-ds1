@@ -21,6 +21,7 @@ import { ListadoUsuarios } from "./pages/usuarios/ListadoUsuarios";
 import { AsignacionEvaluadores } from "./pages/evaluadores/AsignacionEvaluadores";
 import { MisAsignaciones } from "./pages/evaluadores/MisAsignaciones";
 import { DetalleAsignacion } from "./pages/evaluadores/DetalleAsignacion";
+import { EvaluacionArticulo } from "./pages/evaluadores/EvaluacionArticulo";
 
 const EditarUsuario = lazy(() =>
   import("./pages/EditarUsuario").then(({ EditarUsuario: pagina }) => ({
@@ -236,6 +237,14 @@ function Aplicacion() {
               element={
                 <PaginaSoloComite>
                   <DetalleAsignacion />
+                </PaginaSoloComite>
+              }
+            />
+            <Route
+              path="/comite/evaluaciones/:idArticulo/evaluar"
+              element={
+                <PaginaSoloComite>
+                  <EvaluacionArticulo />
                 </PaginaSoloComite>
               }
             />
