@@ -9,6 +9,7 @@ import {
   obtenerEvaluadoresAsignados,
   registrarEvaluacionArticulo,
 } from "../../articulos/solicitudes";
+import { validarFormularioEvaluacion } from "./validarFormularioEvaluacion";
 
 const DIMENSIONES_INICIALES = [
   "Originalidad",
@@ -31,6 +32,7 @@ export function EvaluacionArticulo() {
   const [mensaje, establecerMensaje] = useState("");
   const [comentarios, establecerComentarios] = useState("");
   const [decision, establecerDecision] = useState("");
+  const [erroresFormulario, establecerErroresFormulario] = useState({});
   const [calificaciones, establecerCalificaciones] = useState(
     Object.fromEntries(DIMENSIONES_INICIALES.map((dimension) => [dimension, ""])),
   );
@@ -107,22 +109,14 @@ export function EvaluacionArticulo() {
     evento.preventDefault();
     establecerMensaje("");
     establecerError("");
-
-    const faltantes = Object.entries(calificaciones)
-      .filter(([, valor]) => valor === "")
-      .map(([dimension]) => dimension);
-    if (!comentarios.trim()) {
-      establecerError("Los comentarios generales son obligatorios.");
-      return;
-    }
-    if (faltantes.length > 0) {
-      establecerError("Debe calificar todas las dimensiones.");
-      return;
-    }
-    if (!decision) {
-      establecerError("Debe seleccionar aceptar o rechazar.");
-      return;
-    }
+    const errores = validarFormularioEvaluacion({
+      calificaciones,
+      comentarios,
+      decision,
+      dimensiones: DIMENSIONES_INICIALES,
+    });
+    establecerErroresFormulario(errores);
+    if (Object.keys(errores).length > 0) return;
 
     establecerGuardando(true);
     try {
@@ -272,25 +266,48 @@ export function EvaluacionArticulo() {
                 </button>
               </section>
             ) : (
-              <form onSubmit={entregarEvaluacion} className="mt-6 space-y-6">
+              <form
+                onSubmit={entregarEvaluacion}
+                noValidate
+                className="mt-6 space-y-6"
+              >
                 <section className="rounded-2xl border border-line bg-panel p-5 sm:p-7">
                   <h2 className="text-lg font-bold">Calificaciones por dimensión</h2>
                   <p className="mt-1 text-sm text-muted">Seleccione una calificación de 1 a 5.</p>
+                  {erroresFormulario.calificaciones && (
+                    <p
+                      id="error-calificaciones"
+                      role="alert"
+                      className="mt-3 text-sm font-semibold text-fg"
+                    >
+                      {erroresFormulario.calificaciones}
+                    </p>
+                  )}
                   <div className="mt-5 grid gap-3 sm:grid-cols-2">
                     {DIMENSIONES_INICIALES.map((dimension) => (
                       <label key={dimension} className="rounded-xl border border-line bg-page p-4">
                         <span className="block text-sm font-semibold">{dimension}</span>
                         <select
                           value={calificaciones[dimension]}
-                          onChange={(evento) =>
+                          onChange={(evento) => {
                             establecerCalificaciones((actuales) => ({
                               ...actuales,
                               [dimension]: evento.target.value,
-                            }))
-                          }
+                            }));
+                            establecerErroresFormulario((actuales) => {
+                              const siguientes = { ...actuales };
+                              delete siguientes.calificaciones;
+                              return siguientes;
+                            });
+                          }}
                           className="select mt-3 min-h-11 w-full rounded-none border-2 border-highlight bg-panel"
                           disabled={!puedeEvaluar || guardando}
-                          required
+                          aria-invalid={Boolean(erroresFormulario.calificaciones)}
+                          aria-describedby={
+                            erroresFormulario.calificaciones
+                              ? "error-calificaciones"
+                              : undefined
+                          }
                         >
                           <option value="">Seleccionar</option>
                           {[1, 2, 3, 4, 5].map((valor) => (
@@ -309,17 +326,47 @@ export function EvaluacionArticulo() {
                   <textarea
                     id="comentarios"
                     value={comentarios}
-                    onChange={(evento) => establecerComentarios(evento.target.value)}
+                    onChange={(evento) => {
+                      establecerComentarios(evento.target.value);
+                      establecerErroresFormulario((actuales) => {
+                        const siguientes = { ...actuales };
+                        delete siguientes.comentarios;
+                        return siguientes;
+                      });
+                    }}
                     rows="7"
                     disabled={!puedeEvaluar || guardando}
                     placeholder="Describa fortalezas, aspectos por mejorar y observaciones..."
                     className="mt-4 w-full resize-y rounded-none border-2 border-highlight bg-panel p-4 text-sm leading-6 outline-none transition focus:border-brand focus:ring-4 focus:ring-highlight/20"
-                    required
+                    aria-invalid={Boolean(erroresFormulario.comentarios)}
+                    aria-describedby={
+                      erroresFormulario.comentarios
+                        ? "error-comentarios"
+                        : undefined
+                    }
                   />
+                  {erroresFormulario.comentarios && (
+                    <p
+                      id="error-comentarios"
+                      role="alert"
+                      className="mt-3 text-sm font-semibold text-fg"
+                    >
+                      {erroresFormulario.comentarios}
+                    </p>
+                  )}
                 </section>
 
                 <section className="rounded-2xl border border-line bg-panel p-5 sm:p-7">
                   <h2 className="text-lg font-bold">Decisión</h2>
+                  {erroresFormulario.decision && (
+                    <p
+                      id="error-decision"
+                      role="alert"
+                      className="mt-2 text-sm font-semibold text-fg"
+                    >
+                      {erroresFormulario.decision}
+                    </p>
+                  )}
                   <div className="mt-4 grid gap-3 sm:grid-cols-2">
                     {[
                       ["ACEPTAR", "Aceptar"],
@@ -338,8 +385,21 @@ export function EvaluacionArticulo() {
                           name="decision"
                           value={valor}
                           checked={decision === valor}
-                          onChange={(evento) => establecerDecision(evento.target.value)}
+                          onChange={(evento) => {
+                            establecerDecision(evento.target.value);
+                            establecerErroresFormulario((actuales) => {
+                              const siguientes = { ...actuales };
+                              delete siguientes.decision;
+                              return siguientes;
+                            });
+                          }}
                           className="radio border-highlight"
+                          aria-invalid={Boolean(erroresFormulario.decision)}
+                          aria-describedby={
+                            erroresFormulario.decision
+                              ? "error-decision"
+                              : undefined
+                          }
                         />
                         <span className="ml-3 font-semibold">{etiqueta}</span>
                       </label>
