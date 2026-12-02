@@ -15,8 +15,9 @@ registro de cada envío.
 - GET /api/articulos/<id>/decision-comite/notificaciones/: el comité ve a quién se le envió el
   correo, si salió bien y si el autor ya consultó la decisión.
 
-Que falten evaluaciones (SDGC-380) y la revisión final de permisos (SDGC-225) se agregan en esas
-subtareas.
+SDGC-225: solo el comité registra y consulta la decisión (los demás reciben 403) y los
+fundamentos no pueden mencionar a los evaluadores del artículo, porque el correo y la consulta del
+autor los reproducen tal cual. Que falten evaluaciones (SDGC-380) se agrega en esa subtarea.
 """
 from django.db import transaction
 from rest_framework import serializers, status
@@ -41,6 +42,10 @@ MENSAJE_SIN_MAYORIA = 'El artículo aún no tiene una mayoría de aceptación o 
 MENSAJE_DECISION_NO_COINCIDE = 'La decisión debe coincidir con la mayoría de los evaluadores: {mayoria}.'
 MENSAJE_YA_DECIDIDO = 'El comité ya registró la decisión de este artículo.'
 MENSAJE_SIN_DECISION = 'El comité aún no ha registrado la decisión de este artículo.'
+MENSAJE_FUNDAMENTOS_CON_JURADO = (
+    'Los fundamentos no pueden mencionar a los evaluadores del artículo '
+    '(nombre o correo), porque se comunican al autor.'
+)
 MENSAJE_NO_ES_TU_ARTICULO = 'Este artículo no está asociado a tu cuenta.'
 MENSAJE_REGISTRADA = 'Decisión del comité registrada correctamente.'
 
@@ -77,6 +82,25 @@ class DecisionComiteCrearSerializer(serializers.Serializer):
         if not valor:
             raise serializers.ValidationError('Los fundamentos de la decisión son obligatorios.')
         return valor
+
+
+def datos_que_identifican_a_los_evaluadores(articulo):
+    """Correos, usuarios y nombres completos de los evaluadores asignados al artículo."""
+    datos = set()
+    for asignacion in articulo.asignaciones_evaluador.select_related('id_evaluador'):
+        evaluador = asignacion.id_evaluador
+        for dato in (evaluador.email, evaluador.username):
+            if dato and dato.strip():
+                datos.add(dato.strip().lower())
+        if evaluador.first_name.strip() and evaluador.last_name.strip():
+            datos.add(f'{evaluador.first_name} {evaluador.last_name}'.strip().lower())
+    return datos
+
+
+def fundamentos_mencionan_evaluador(articulo, fundamentos):
+    """True si los fundamentos nombran a un evaluador del artículo (SDGC-225)."""
+    texto = ' '.join(fundamentos.lower().split())
+    return any(dato in texto for dato in datos_que_identifican_a_los_evaluadores(articulo))
 
 
 def decision_por_mayoria(articulo):
@@ -129,6 +153,9 @@ class DecisionComiteView(APIView):
             serializer = DecisionComiteCrearSerializer(data=request.data)
             serializer.is_valid(raise_exception=True)
             datos = serializer.validated_data
+
+            if fundamentos_mencionan_evaluador(articulo, datos['fundamentos']):
+                raise ValidationError({'fundamentos': [MENSAJE_FUNDAMENTOS_CON_JURADO]})
 
             mayoria = decision_por_mayoria(articulo)
             if mayoria is None:
