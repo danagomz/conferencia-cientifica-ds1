@@ -39,3 +39,10 @@ def subir_pdf_articulo(articulo_id, numero_version, contenido):
     )
 
     return respuesta.path
+
+
+def url_firmada_pdf(ruta, segundos=300):
+    """URL temporal para abrir un PDF del bucket privado (expira a los `segundos`)."""
+
+    respuesta = obtener_bucket().create_signed_url(ruta, segundos)
+    return respuesta.get('signedURL') or respuesta.get('signedUrl')
