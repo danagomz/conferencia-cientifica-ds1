@@ -186,12 +186,18 @@ class EvaluacionesArticuloView(APIView):
                 resultado.pop('id_asignacion', None)
             datos.append(resultado)
 
+        conteo_decisiones = {
+            'aceptar': evaluaciones.filter(decision=DECISION_ACEPTAR).count(),
+            'rechazar': evaluaciones.filter(decision=DECISION_RECHAZAR).count(),
+        }
+
         return Response(
             {
                 'articulo': {'id': articulo.pk, 'titulo': articulo.titulo},
                 'plazo_evaluacion_abierto': plazo_evaluacion_abierto(articulo),
                 'total': len(datos),
                 'evaluaciones': datos,
+                'conteo_decisiones': conteo_decisiones,
             }
         )
 

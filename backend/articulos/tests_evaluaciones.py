@@ -362,6 +362,46 @@ class AccesoEvaluacionesPorRolTests(APITestCase):
         )
         self.url = f'/api/articulos/{self.articulo.pk}/evaluaciones/'
 
+    def crear_evaluacion_adicional(self, decision):
+        otro_evaluador = usuario_con_rol('eva2@x.co', 'COMITE')
+        asignacion = AsignacionEvaluador.objects.create(
+            id_articulo=self.articulo,
+            id_evaluador=otro_evaluador,
+            id_usuario_asigna=self.admin,
+            estado_asignacion=AsignacionEvaluador.ESTADO_ACEPTADA,
+        )
+        return Evaluacion.objects.create(
+            id_asignacion=asignacion,
+            id_version=self.version,
+            comentarios='Evaluación adicional',
+            decision=decision,
+            estado_evaluacion='REGISTRADA',
+            tipo_evaluacion='INDIVIDUAL',
+            calificaciones_por_dimension=[],
+        )
+
+    def test_comite_consulta_el_conteo_de_decisiones(self):
+        self.crear_evaluacion_adicional('RECHAZAR')
+
+        self.client.force_authenticate(self.comite)
+        cuerpo = self.client.get(self.url).json()
+
+        self.assertEqual(cuerpo['conteo_decisiones'], {
+            'aceptar': 1,
+            'rechazar': 1,
+        })
+
+    def test_autor_consulta_el_conteo_sin_identificar_a_los_jurados(self):
+        self.crear_evaluacion_adicional('RECHAZAR')
+
+        self.client.force_authenticate(self.autor)
+        cuerpo = self.client.get(self.url).json()
+
+        self.assertEqual(cuerpo['conteo_decisiones'], {
+            'aceptar': 1,
+            'rechazar': 1,
+        })
+
     def test_administrador_ve_todas_las_evaluaciones_identificando_la_asignacion(self):
         self.client.force_authenticate(self.admin)
         cuerpo = self.client.get(self.url).json()
