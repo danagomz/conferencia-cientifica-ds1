@@ -301,3 +301,42 @@ class DecisionComite(models.Model):
 
     def __str__(self):
         return f'{self.id_articulo.titulo}: {self.decision}'
+
+
+class NotificacionDecision(models.Model):
+    """Correo enviado a un autor con la decisión del comité y su consulta (HU-017, SDGC-379)."""
+
+    ESTADO_ENVIADA = 'ENVIADA'
+    ESTADO_FALLIDA = 'FALLIDA'
+
+    id_notificacion = models.AutoField(primary_key=True)
+
+    id_decision = models.ForeignKey(
+        DecisionComite,
+        on_delete=models.CASCADE,
+        db_column='id_decision',
+        related_name='notificaciones'
+    )
+
+    id_autor = models.ForeignKey(
+        AutorArticulo,
+        on_delete=models.SET_NULL,
+        db_column='id_autor_articulo',
+        related_name='notificaciones_decision',
+        null=True,
+        blank=True
+    )
+
+    destinatario = models.EmailField(max_length=254)
+    asunto = models.CharField(max_length=255)
+    estado_envio = models.CharField(max_length=30)
+    fecha_envio = models.DateTimeField(default=timezone.now)
+    fecha_consulta = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'notificacion_decision'
+        verbose_name = 'Notificación de decisión'
+        verbose_name_plural = 'Notificaciones de decisión'
+
+    def __str__(self):
+        return f'{self.destinatario} - {self.estado_envio}'
