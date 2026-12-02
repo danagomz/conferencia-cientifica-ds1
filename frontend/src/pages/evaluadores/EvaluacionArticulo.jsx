@@ -357,7 +357,13 @@ export function EvaluacionArticulo() {
                 </section>
 
                 <section className="rounded-2xl border border-line bg-panel p-5 sm:p-7">
-                  <h2 className="text-lg font-bold">Decisión</h2>
+                  <fieldset>
+                    <legend className="text-lg font-bold">
+                      Decisión exclusiva
+                    </legend>
+                    <p className="mt-1 text-sm text-muted">
+                      Seleccione una sola opción.
+                    </p>
                   {erroresFormulario.decision && (
                     <p
                       id="error-decision"
@@ -385,6 +391,7 @@ export function EvaluacionArticulo() {
                           name="decision"
                           value={valor}
                           checked={decision === valor}
+                          aria-label={etiqueta}
                           onChange={(evento) => {
                             establecerDecision(evento.target.value);
                             establecerErroresFormulario((actuales) => {
@@ -405,6 +412,7 @@ export function EvaluacionArticulo() {
                       </label>
                     ))}
                   </div>
+                  </fieldset>
                 </section>
 
                 {error && (
