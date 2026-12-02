@@ -160,6 +160,7 @@ function ListadoArticulos({ modo = "todos" }) {
   const [estadoSeleccionado, setEstadoSeleccionado] = useState("");
   const [sinEvaluadores, setSinEvaluadores] = useState(false);
   const [criterios, setCriterios] = useState({ lineas: [], estados: [] });
+  const [lineaExpandida, setLineaExpandida] = useState(null);
 
   useEffect(() => {
     let activo = true;
@@ -494,7 +495,7 @@ function ListadoArticulos({ modo = "todos" }) {
                           <Link
                             to={`/comite/evaluaciones/${art.id}/evaluar`}
                             onClick={(evento) => evento.stopPropagation()}
-                            className="relative z-20 inline-flex min-h-8 items-center whitespace-nowrap rounded-full border border-brand bg-brand px-3.5 py-1 text-xs font-bold text-brand-fg transition-colors hover:bg-brand-hover"
+                            className="relative z-20 inline-flex min-h-8 items-center whitespace-nowrap rounded-full border border-highlight bg-panel px-3.5 py-1 text-xs font-bold text-brand transition-colors hover:border-brand hover:bg-brand hover:text-brand-fg"
                           >
                             Evaluar artículo
                           </Link>
@@ -511,11 +512,7 @@ function ListadoArticulos({ modo = "todos" }) {
                           </Link>
                           {art.evaluadores_asignados !== undefined && (
                             <span
-                              className={`inline-flex w-fit items-center whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold ${
-                                art.evaluadores_asignados === 0
-                                  ? "border-highlight bg-[#E6E49F]/35 text-fg"
-                                  : "border-line bg-soft/40 text-muted"
-                              }`}
+                              className="inline-flex w-fit items-center whitespace-nowrap text-xs font-semibold text-muted"
                             >
                               {art.evaluadores_asignados}/3 evaluadores
                             </span>
@@ -539,10 +536,32 @@ function ListadoArticulos({ modo = "todos" }) {
                       </span>
                     )}
 
-                    <div>
-                      <span className="inline-flex w-fit items-center whitespace-nowrap rounded-full border border-line bg-soft/40 px-2.5 py-1 text-xs font-medium text-fg">
-                        {art.linea}
-                      </span>
+                    <div className="relative min-w-0">
+                      <button
+                        type="button"
+                        onClick={(evento) => {
+                          evento.stopPropagation();
+                          setLineaExpandida((actual) =>
+                            actual === art.id ? null : art.id,
+                          );
+                        }}
+                        title={art.linea}
+                        aria-label={`Ver línea temática completa: ${art.linea}`}
+                        aria-expanded={lineaExpandida === art.id}
+                        className="relative z-10 inline-flex max-w-full items-center rounded-full border border-line bg-soft/40 px-2.5 py-1 text-xs font-medium text-fg transition-colors hover:border-highlight hover:bg-panel focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight/40"
+                      >
+                        <span className="block max-w-40 truncate lg:max-w-[175px]">
+                          {art.linea}
+                        </span>
+                      </button>
+                      {lineaExpandida === art.id && (
+                        <span
+                          role="tooltip"
+                          className="absolute left-0 top-full z-30 mt-2 w-max max-w-[min(18rem,calc(100vw-3rem))] rounded-lg border border-line bg-panel px-3 py-2 text-xs font-medium leading-5 text-fg shadow-lg"
+                        >
+                          {art.linea}
+                        </span>
+                      )}
                     </div>
 
                     <span className="text-xs tabular-nums text-muted">
