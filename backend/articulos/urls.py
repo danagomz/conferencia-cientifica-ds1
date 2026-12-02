@@ -10,6 +10,7 @@ from .views import (
     AsignarEvaluadoresView,
 )
 from .seleccion_evaluadores import CandidatosEvaluadoresView
+from .decision_comite import DecisionComiteView
 from .evaluaciones import AceptarEvaluacionView, EvaluacionesArticuloView
 
 urlpatterns = [
@@ -42,5 +43,10 @@ urlpatterns = [
         'articulos/<int:pk>/evaluaciones/aceptar/',
         AceptarEvaluacionView.as_view(),
         name='articulo-evaluaciones-aceptar',
+    ),
+    path(
+        'articulos/<int:pk>/decision-comite/',
+        DecisionComiteView.as_view(),
+        name='articulo-decision-comite',
     ),
 ]
