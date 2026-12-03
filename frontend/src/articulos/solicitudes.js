@@ -294,6 +294,9 @@ export async function obtenerPlazoPostulacion(token, idConferencia) {
  * POST /api/articulos/<id>/versiones/ (multipart, campo `archivo`).
  * 201 → { mensaje, id_version, numero_version, tipo_version, nombre_archivo }
  * 400 → { mensaje } o { id_conferencia: [..] } (plazo) · 403/404 → { detail } · 502 → { mensaje }
+ *
+ * Solo se resuelve si el servidor confirma la versión creada. El error lleva
+ * `sinConfirmacion` cuando no se sabe si la versión quedó guardada (SDGC-240).
  */
 export async function cargarVersionArticulo(token, idArticulo, archivo) {
   if (!token) throw new Error("Inicie sesión para cargar una versión");
@@ -303,8 +306,10 @@ export async function cargarVersionArticulo(token, idArticulo, archivo) {
   const formulario = new FormData();
   formulario.append("archivo", archivo);
 
+  let respuesta;
+
   try {
-    const respuesta = await axios.post(
+    respuesta = await axios.post(
       `${URL_ARTICULOS}${idArticulo}/versiones/`,
       formulario,
       {
@@ -314,12 +319,28 @@ export async function cargarVersionArticulo(token, idArticulo, archivo) {
         },
       },
     );
-    return respuesta.data;
   } catch (error) {
-    throw new Error(mensajeErrorVersiones(error, "cargar la versión"), {
+    const motivo =
+      error.response?.status === 504
+        ? "El servidor tardó demasiado en responder"
+        : mensajeErrorVersiones(error, "cargar la versión");
+    const fallo = new Error(motivo, {
       cause: error,
     });
+    // Sin respuesta o con la pasarela agotada, el archivo pudo haber llegado.
+    fallo.sinConfirmacion = !error.response || error.response.status === 504;
+    throw fallo;
   }
+
+  if (respuesta.status !== 201 || !respuesta.data?.id_version) {
+    const fallo = new Error(
+      "El servidor respondió de forma inesperada y no confirmó la carga",
+    );
+    fallo.sinConfirmacion = true;
+    throw fallo;
+  }
+
+  return respuesta.data;
 }
 
 export async function obtenerArticulo(token, idArticulo) {
@@ -669,6 +690,73 @@ export async function obtenerEvaluadoresAsignados(token, idArticulo) {
     }
 
     throw new Error(detalle || "No fue posible consultar los evaluadores", {
+      cause: error,
+    });
+  }
+}
+
+function mensajeErrorEvaluacion(error, accion) {
+  if (!axios.isAxiosError(error)) throw error;
+  if (!error.response) {
+    return `No fue posible establecer conexión mientras se intentaba ${accion}`;
+  }
+
+  const datos = error.response.data;
+  const detalle =
+    typeof datos?.detail === "string"
+      ? datos.detail
+      : typeof datos?.mensaje === "string"
+        ? datos.mensaje
+        : "";
+
+  if (error.response.status === 401) {
+    return "Su sesión caducó. Inicie sesión nuevamente";
+  }
+  if (typeof datos === "object" && datos) {
+    for (const valor of Object.values(datos)) {
+      if (typeof valor === "string" && valor.trim()) return valor;
+      if (Array.isArray(valor) && typeof valor[0] === "string") return valor[0];
+    }
+  }
+  return detalle || `No fue posible ${accion}`;
+}
+
+export async function obtenerEvaluacionesArticulo(token, idArticulo) {
+  if (!token) throw new Error("Inicie sesión para consultar evaluaciones");
+  if (!idArticulo) throw new Error("No se indicó el artículo");
+
+  try {
+    const respuesta = await axios.get(
+      `${URL_ARTICULOS}${idArticulo}/evaluaciones/`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    return {
+      articulo: respuesta.data?.articulo ?? null,
+      plazoEvaluacionAbierto: Boolean(respuesta.data?.plazo_evaluacion_abierto),
+      evaluaciones: Array.isArray(respuesta.data?.evaluaciones)
+        ? respuesta.data.evaluaciones
+        : [],
+    };
+  } catch (error) {
+    throw new Error(mensajeErrorEvaluacion(error, "consultar evaluaciones"), {
+      cause: error,
+    });
+  }
+}
+
+export async function registrarEvaluacionArticulo(token, idArticulo, datos) {
+  if (!token) throw new Error("Inicie sesión para registrar la evaluación");
+  if (!idArticulo) throw new Error("No se indicó el artículo");
+
+  try {
+    const respuesta = await axios.post(
+      `${URL_ARTICULOS}${idArticulo}/evaluaciones/`,
+      datos,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    return respuesta.data;
+  } catch (error) {
+    throw new Error(mensajeErrorEvaluacion(error, "registrar la evaluación"), {
       cause: error,
     });
   }

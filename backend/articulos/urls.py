@@ -10,6 +10,7 @@ from .views import (
     AsignarEvaluadoresView,
 )
 from .seleccion_evaluadores import CandidatosEvaluadoresView
+from .asignaciones_evaluador import MisAsignacionesView, PdfVersionEvaluadorView
 from .decision_comite import DecisionComiteView, DecisionParaAutorView, NotificacionesDecisionView
 from .evaluaciones import AceptarEvaluacionView, EvaluacionesArticuloView
 
@@ -43,6 +44,12 @@ urlpatterns = [
         'articulos/<int:pk>/evaluaciones/aceptar/',
         AceptarEvaluacionView.as_view(),
         name='articulo-evaluaciones-aceptar',
+    ),
+    path('evaluador/asignaciones/', MisAsignacionesView.as_view(), name='evaluador-asignaciones'),
+    path(
+        'articulos/<int:pk>/versiones/<int:id_version>/pdf/',
+        PdfVersionEvaluadorView.as_view(),
+        name='articulo-version-pdf',
     ),
     path(
         'articulos/<int:pk>/decision-comite/',
