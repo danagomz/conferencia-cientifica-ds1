@@ -5,6 +5,7 @@ from conferencias.tests_lineas import crear_conferencia, usuario_con_rol
 
 from .decision_comite import (
     MENSAJE_DECISION_NO_COINCIDE,
+    MENSAJE_EVALUACIONES_PENDIENTES,
     MENSAJE_SIN_DECISION,
     MENSAJE_SIN_MAYORIA,
     MENSAJE_SOLO_COMITE,
@@ -86,12 +87,21 @@ class DecisionComiteTests(APITestCase):
         self.articulo.refresh_from_db()
         self.assertEqual(self.articulo.estado_articulo, 'EN_REVISION')
 
-    def test_sin_mayoria_no_se_puede_decidir(self):
-        self.evaluar('ACEPTAR')
+
+    def test_no_se_puede_decidir_si_falta_una_de_las_tres_evaluaciones(self):
+        self.evaluar('ACEPTAR', 'ACEPTAR')
+
         respuesta = self.decidir('ACEPTADO')
+
         self.assertEqual(respuesta.status_code, 400)
-        self.assertEqual(respuesta.json()['decision'], [MENSAJE_SIN_MAYORIA])
+        self.assertEqual(
+            respuesta.json()['decision'],
+            [MENSAJE_EVALUACIONES_PENDIENTES],
+        )
         self.assertEqual(DecisionComite.objects.count(), 0)
+
+        self.articulo.refresh_from_db()
+        self.assertEqual(self.articulo.estado_articulo, 'EN_REVISION')
 
     def test_exige_decision_valida_y_fundamentos(self):
         self.evaluar('ACEPTAR', 'ACEPTAR', 'ACEPTAR')
