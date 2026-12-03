@@ -3,12 +3,15 @@ import { Link, useParams } from "react-router-dom";
 import { Marca } from "../../components/Marca";
 import { useAutenticacion } from "../../autenticacion/useAutenticacion";
 import {
-  aceptarEvaluacionArticulo,
-  obtenerArticulo,
+  ESTADO_ACEPTADA,
+  consultarArticuloAsignado,
+  listarMisAsignaciones,
+} from "../../evaluaciones/solicitudes";
+import {
   obtenerEvaluacionesArticulo,
-  obtenerEvaluadoresAsignados,
   registrarEvaluacionArticulo,
 } from "../../articulos/solicitudes";
+import { rutaDetalleAsignacion } from "../../evaluaciones/utilidades";
 import { validarFormularioEvaluacion } from "./validarFormularioEvaluacion";
 
 const DIMENSIONES_INICIALES = [
@@ -27,7 +30,6 @@ export function EvaluacionArticulo() {
   const [plazoAbierto, establecerPlazoAbierto] = useState(false);
   const [cargando, establecerCargando] = useState(true);
   const [guardando, establecerGuardando] = useState(false);
-  const [aceptando, establecerAceptando] = useState(false);
   const [error, establecerError] = useState("");
   const [mensaje, establecerMensaje] = useState("");
   const [comentarios, establecerComentarios] = useState("");
@@ -44,23 +46,38 @@ export function EvaluacionArticulo() {
       establecerCargando(true);
       establecerError("");
       try {
-        const [detalle, asignados, evaluacion] = await Promise.all([
-          obtenerArticulo(sesion?.tokenAcceso, idArticulo),
-          obtenerEvaluadoresAsignados(sesion?.tokenAcceso, idArticulo),
-          obtenerEvaluacionesArticulo(sesion?.tokenAcceso, idArticulo),
-        ]);
+        const asignaciones = await listarMisAsignaciones(
+          sesion?.tokenAcceso,
+          sesion?.rolActivo,
+        );
+        const miAsignacion =
+          asignaciones.find(
+            (item) => String(item.articulo.id) === String(idArticulo),
+          ) ?? null;
+
+        let detalle = null;
+        let evaluacion = { evaluaciones: [], plazoEvaluacionAbierto: false };
+        if (miAsignacion?.estado_asignacion === ESTADO_ACEPTADA) {
+          [detalle, evaluacion] = await Promise.all([
+            consultarArticuloAsignado(
+              sesion.tokenAcceso,
+              sesion.rolActivo,
+              idArticulo,
+            ),
+            obtenerEvaluacionesArticulo(sesion.tokenAcceso, idArticulo),
+          ]);
+        }
 
         if (!activo) return;
-        const correoActual = sesion?.usuario?.correo?.toLowerCase();
-        const miAsignacion = asignados.evaluadores.find(
-          (evaluador) =>
-            evaluador.correo?.toLowerCase() === correoActual ||
-            evaluador.id === sesion?.usuario?.id,
+        establecerArticulo(
+          detalle ?? { titulo: miAsignacion?.articulo?.titulo ?? "" },
         );
-        establecerArticulo(detalle);
         establecerAsignacion(miAsignacion ?? null);
         establecerEvaluaciones(evaluacion.evaluaciones);
-        establecerPlazoAbierto(evaluacion.plazoEvaluacionAbierto);
+        establecerPlazoAbierto(
+          Boolean(miAsignacion?.plazo_evaluacion?.abierto) &&
+            evaluacion.plazoEvaluacionAbierto,
+        );
       } catch (errorSolicitud) {
         if (activo) {
           establecerError(
@@ -78,32 +95,7 @@ export function EvaluacionArticulo() {
     return () => {
       activo = false;
     };
-  }, [sesion?.tokenAcceso, sesion?.usuario, idArticulo]);
-
-  async function aceptarAsignacion() {
-    establecerAceptando(true);
-    establecerMensaje("");
-    establecerError("");
-    try {
-      const respuesta = await aceptarEvaluacionArticulo(
-        sesion.tokenAcceso,
-        idArticulo,
-      );
-      establecerAsignacion((actual) => ({
-        ...(actual ?? {}),
-        estado_asignacion: respuesta.estado_asignacion,
-      }));
-      establecerMensaje(respuesta.mensaje);
-    } catch (errorSolicitud) {
-      establecerError(
-        errorSolicitud instanceof Error
-          ? errorSolicitud.message
-          : "No fue posible aceptar la evaluación",
-      );
-    } finally {
-      establecerAceptando(false);
-    }
-  }
+  }, [sesion?.tokenAcceso, sesion?.rolActivo, idArticulo]);
 
   async function entregarEvaluacion(evento) {
     evento.preventDefault();
@@ -124,10 +116,7 @@ export function EvaluacionArticulo() {
         sesion.tokenAcceso,
         idArticulo,
         {
-          id_version:
-            articulo?.versiones?.slice().sort(
-              (a, b) => b.numero_version - a.numero_version,
-            )[0]?.id,
+          id_version: asignacion?.version?.id,
           comentarios: comentarios.trim(),
           decision,
           calificaciones_por_dimension: Object.entries(calificaciones).map(
@@ -143,6 +132,7 @@ export function EvaluacionArticulo() {
         respuesta.evaluacion,
         ...actuales,
       ]);
+      establecerAsignacion((actual) => ({ ...actual, ya_evaluo: true }));
       establecerMensaje(respuesta.mensaje);
     } catch (errorSolicitud) {
       establecerError(
@@ -173,10 +163,10 @@ export function EvaluacionArticulo() {
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 sm:px-8">
           <Marca compacta />
           <Link
-            to="/comite"
+            to="/comite/evaluaciones"
             className="text-xs font-semibold text-muted transition hover:text-fg"
           >
-            Volver al panel
+            Volver a mis asignaciones
           </Link>
         </div>
       </header>
@@ -317,28 +307,26 @@ export function EvaluacionArticulo() {
 
                   <div className="mt-6 flex justify-end">
                     <Link
-                      to="/comite"
+                      to="/comite/evaluaciones"
                       className="btn min-h-12 rounded-full border border-brand bg-panel px-5 font-semibold text-brand transition hover:bg-brand hover:text-brand-fg"
                     >
-                      Volver al panel
+                      Volver a mis asignaciones
                     </Link>
                   </div>
                 </div>
               </section>
             ) : !aceptada ? (
               <section className="mt-6 rounded-2xl border border-line bg-panel p-6">
-                <p className="font-bold">Confirmación de asignación</p>
+                <p className="font-bold">Asignación pendiente de aceptar</p>
                 <p className="mt-2 text-sm leading-6 text-muted">
-                  Debe aceptar la asignación antes de registrar su evaluación.
+                  Acepte la asignación desde el detalle del artículo antes de registrar su evaluación.
                 </p>
-                <button
-                  type="button"
-                  onClick={aceptarAsignacion}
-                  disabled={aceptando}
+                <Link
+                  to={rutaDetalleAsignacion(idArticulo)}
                   className="btn mt-5 min-h-12 rounded-full border-0 bg-brand px-5 text-brand-fg hover:bg-brand-hover disabled:opacity-50"
                 >
-                  {aceptando ? "Aceptando..." : "Aceptar evaluar artículo"}
-                </button>
+                  Ir al detalle de la asignación
+                </Link>
               </section>
             ) : (
               <form
