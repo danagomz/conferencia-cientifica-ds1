@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Marca } from "../../components/Marca";
+import { IconoPdf } from "../../components/IconoPdf";
+import { formatearTamano } from "../../articulos/formatearTamano";
+import { EntregaVersionCorregida } from "./EntregaVersionCorregida";
 import { infoEstado } from "../../articulos/estados";
 import {
   cargarVersionArticulo,
@@ -37,13 +40,6 @@ function formatearFechaLimite(valor) {
   });
 }
 
-function formatearTamano(bytes) {
-  if (!Number.isFinite(bytes)) return "Tamaño no disponible";
-  if (bytes < 1024) return `${bytes} bytes`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
 function esArchivoPdf(archivo) {
   return (
     archivo.type === "application/pdf" ||
@@ -58,25 +54,6 @@ function esAutorResponsable(articulo, correoSesion) {
   const responsable = articulo.autores.find((autor) => autor.es_responsable);
   if (!responsable?.email) return true;
   return responsable.email.toLowerCase() === correoSesion.toLowerCase();
-}
-
-function IconoPdf() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      fill="none"
-      className="h-8 w-8 shrink-0 text-brand"
-    >
-      <path
-        d="M7 3h7l5 5v13H7z M14 3v5h5 M10 13h6 M10 17h6"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
 }
 
 // Mensaje de resultado de la carga (CA-097 éxito · CA-098 error).
@@ -522,6 +499,8 @@ export function VersionesArticulo() {
     motivoDeshabilitado = "El plazo de postulación está cerrado.";
   }
   const formularioDeshabilitado = Boolean(motivoDeshabilitado);
+  // SDGC-230: un artículo aceptado entrega su versión corregida (HU-018).
+  const esEntregaCorregida = articulo?.estado === "ACEPTADO";
 
   return (
     <div className="relative min-h-screen bg-page font-sans text-fg antialiased selection:bg-brand selection:text-brand-fg">
@@ -638,7 +617,7 @@ export function VersionesArticulo() {
               </div>
             </section>
 
-            {/* Carga de nueva versión */}
+            {/* Carga de nueva versión o entrega de la versión corregida */}
             <section
               aria-labelledby="titulo-carga-version"
               className="mt-6 overflow-hidden bg-panel shadow-md"
@@ -649,24 +628,40 @@ export function VersionesArticulo() {
                   id="titulo-carga-version"
                   className="text-lg font-bold text-fg"
                 >
-                  Cargar nueva versión
+                  {esEntregaCorregida
+                    ? "Entregar versión corregida"
+                    : "Cargar nueva versión"}
                 </h2>
 
-                <AvisoPlazo
-                  plazo={plazo}
-                  cargaBloqueada={cargaBloqueadaPorPlazo}
-                />
+                {esEntregaCorregida ? (
+                  <EntregaVersionCorregida
+                    archivo={archivo}
+                    enviando={enviando}
+                    motivoDeshabilitado={motivoDeshabilitado}
+                    entradaArchivo={entradaArchivo}
+                    alSeleccionar={seleccionarArchivo}
+                    alQuitar={limpiarArchivo}
+                    alEnviar={enviarVersion}
+                  />
+                ) : (
+                  <>
+                    <AvisoPlazo
+                      plazo={plazo}
+                      cargaBloqueada={cargaBloqueadaPorPlazo}
+                    />
 
-                <FormularioCarga
-                  archivo={archivo}
-                  cargando={enviando}
-                  deshabilitado={formularioDeshabilitado}
-                  motivoDeshabilitado={motivoDeshabilitado}
-                  entradaArchivo={entradaArchivo}
-                  alSeleccionar={seleccionarArchivo}
-                  alQuitar={limpiarArchivo}
-                  alEnviar={enviarVersion}
-                />
+                    <FormularioCarga
+                      archivo={archivo}
+                      cargando={enviando}
+                      deshabilitado={formularioDeshabilitado}
+                      motivoDeshabilitado={motivoDeshabilitado}
+                      entradaArchivo={entradaArchivo}
+                      alSeleccionar={seleccionarArchivo}
+                      alQuitar={limpiarArchivo}
+                      alEnviar={enviarVersion}
+                    />
+                  </>
+                )}
 
                 {notificacion && (
                   <Notificacion
