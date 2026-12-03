@@ -761,3 +761,36 @@ export async function registrarEvaluacionArticulo(token, idArticulo, datos) {
     });
   }
 }
+
+const MENSAJE_DECISION_PENDIENTE =
+  "El comité aún no ha registrado la decisión de este artículo.";
+
+export async function obtenerDecisionAutor(token, idArticulo) {
+  if (!token) {
+    throw new Error("Inicia sesión para consultar la decisión del artículo.");
+  }
+  if (!idArticulo) {
+    throw new Error("No se indicó el artículo.");
+  }
+
+  try {
+    const respuesta = await axios.get(
+      `${URL_ARTICULOS}${idArticulo}/decision/`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+
+    return respuesta.data;
+  } catch (error) {
+    if (
+      axios.isAxiosError(error) &&
+      error.response?.status === 404 &&
+      error.response?.data?.detail === MENSAJE_DECISION_PENDIENTE
+    ) {
+      return null;
+    }
+
+    throw new Error(mensajeErrorEvaluacion(error, "consultar la decisión"), {
+      cause: error,
+    });
+  }
+}

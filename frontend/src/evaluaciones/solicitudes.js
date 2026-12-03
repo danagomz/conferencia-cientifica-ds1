@@ -3,6 +3,7 @@
 //  - GET  /api/articulos/<id>/
 //  - POST /api/articulos/<id>/evaluaciones/aceptar/
 //  - GET  /api/articulos/<id>/versiones/<id_version>/pdf/  → { url, nombre_archivo, expira_en_segundos }
+// SDGC-223 (HU-017) revisión de evaluaciones y decisión del comité
 
 import axios from "axios";
 
@@ -158,5 +159,120 @@ export async function abrirPdfEnPestanaNueva(
   } catch (error) {
     if (pestana) pestana.close();
     throw error;
+  }
+}
+
+// SDGC-223
+export const TOTAL_EVALUACIONES_REQUERIDAS = 3;
+
+const MENSAJE_SIN_DECISION =
+  "El comité aún no ha registrado la decisión de este artículo.";
+
+/**
+ * El backend entrega evaluaciones de todas las versiones,
+ * para la decisión se determina con las evaluaciones de la versión original.
+ */
+export async function consultarEvaluacionesComite(
+  token,
+  rolActivo,
+  idArticulo,
+) {
+  if (!token) {
+    throw new Error("Inicia sesión para consultar las evaluaciones.");
+  }
+
+  try {
+    const respuesta = await axios.get(
+      `${URL_ARTICULOS}${idArticulo}/evaluaciones/`,
+      { headers: cabeceras(token, rolActivo) },
+    );
+    const datos = respuesta.data;
+
+    if (!datos?.articulo || !Array.isArray(datos.evaluaciones)) {
+      throw new Error("El servidor devolvió datos de evaluación incompletos.");
+    }
+
+    const evaluaciones = datos.evaluaciones.filter(
+      (evaluacion) => Number(evaluacion.numero_version) === 1,
+    );
+
+    const conteo = { aceptar: 0, rechazar: 0 };
+
+    for (const evaluacion of evaluaciones) {
+      if (evaluacion.decision === "ACEPTAR") {
+        conteo.aceptar += 1;
+      } else if (evaluacion.decision === "RECHAZAR") {
+        conteo.rechazar += 1;
+      } else {
+        throw new Error(
+          "El servidor devolvió una decisión de evaluación inválida.",
+        );
+      }
+    }
+
+    return {
+      articulo: datos.articulo,
+      evaluaciones,
+      conteo,
+    };
+  } catch (error) {
+    throw crearError(error, "cargar las evaluaciones del artículo");
+  }
+}
+
+/** Devuelve null SOLAMENTE cuando el artículo existe pero aún no tiene decisión. */
+export async function consultarDecisionComite(token, rolActivo, idArticulo) {
+  if (!token) {
+    throw new Error("Inicia sesión para consultar la decisión.");
+  }
+
+  try {
+    const respuesta = await axios.get(
+      `${URL_ARTICULOS}${idArticulo}/decision-comite/`,
+      { headers: cabeceras(token, rolActivo) },
+    );
+
+    if (!respuesta.data?.decision) {
+      throw new Error("El servidor devolvió una decisión incompleta.");
+    }
+
+    return respuesta.data;
+  } catch (error) {
+    if (
+      axios.isAxiosError(error) &&
+      error.response?.status === 404 &&
+      error.response?.data?.detail === MENSAJE_SIN_DECISION
+    ) {
+      return null;
+    }
+
+    throw crearError(error, "consultar la decisión del comité");
+  }
+}
+
+export async function registrarDecisionComite(
+  token,
+  rolActivo,
+  idArticulo,
+  { decision, fundamentos },
+) {
+  if (!token) {
+    throw new Error("Inicia sesión para registrar la decisión.");
+  }
+
+  try {
+    const respuesta = await axios.post(
+      `${URL_ARTICULOS}${idArticulo}/decision-comite/`,
+      { decision, fundamentos },
+      { headers: cabeceras(token, rolActivo) },
+    );
+
+    if (!respuesta.data?.decision) {
+      throw new Error("El servidor no confirmó la decisión registrada.");
+    }
+
+    return respuesta.data;
+  } catch (error) {
+    throw crearError(error, "registrar la decisión del comité");
   }
 }
