@@ -158,6 +158,12 @@ export function EntregaVersionCorregida({
         )}
         {enviando ? "Enviando versión…" : "Entregar versión corregida"}
       </button>
+
+      {enviando && (
+        <p role="status" className="mt-3 text-sm text-muted">
+          Subiendo tu versión corregida. No cierres ni recargues esta página.
+        </p>
+      )}
     </form>
   );
 }
