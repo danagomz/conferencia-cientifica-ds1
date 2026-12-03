@@ -1,5 +1,6 @@
 import { IconoPdf } from "../../components/IconoPdf";
 import { formatearTamano } from "../../articulos/formatearTamano";
+import { TAMANO_MAXIMO_MB } from "../../articulos/validarArchivoPdf";
 
 // SDGC-230 · Interfaz para entregar la versión corregida (HU-018).
 // Solo presenta: la selección y el envío los maneja VersionesArticulo.
@@ -22,6 +23,8 @@ const CONDICIONES = [
 export function EntregaVersionCorregida({
   archivo,
   enviando,
+  validando,
+  errorArchivo,
   motivoDeshabilitado,
   entradaArchivo,
   alSeleccionar,
@@ -70,7 +73,9 @@ export function EntregaVersionCorregida({
         className={`relative mt-4 flex flex-col items-center gap-2 rounded-2xl border-2 border-dashed px-4 py-8 text-center transition-colors focus-within:border-brand focus-within:ring-4 focus-within:ring-highlight/25 ${
           bloqueado
             ? "border-line bg-soft/40 opacity-60"
-            : "border-highlight bg-panel hover:border-brand hover:bg-soft/40"
+            : errorArchivo
+              ? "border-red-700 bg-red-50"
+              : "border-highlight bg-panel hover:border-brand hover:bg-soft/40"
         }`}
       >
         <IconoPdf />
@@ -83,7 +88,7 @@ export function EntregaVersionCorregida({
             : "Selecciona o arrastra tu versión corregida"}
         </label>
         <p id="ayuda-version-corregida" className="text-xs text-muted">
-          Formato PDF · máximo 10 MB
+          Formato PDF · máximo {TAMANO_MAXIMO_MB} MB
         </p>
         <input
           ref={entradaArchivo}
@@ -92,10 +97,27 @@ export function EntregaVersionCorregida({
           accept="application/pdf,.pdf"
           disabled={bloqueado}
           onChange={alSeleccionar}
-          aria-describedby={`ayuda-version-corregida${motivoDeshabilitado ? " motivo-entrega-bloqueada" : ""}`}
+          aria-invalid={Boolean(errorArchivo)}
+          aria-describedby={`ayuda-version-corregida${motivoDeshabilitado ? " motivo-entrega-bloqueada" : ""}${errorArchivo ? " error-version-corregida" : ""}`}
           className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
         />
       </div>
+
+      {validando && (
+        <p role="status" className="mt-3 text-sm text-muted">
+          Comprobando el archivo…
+        </p>
+      )}
+
+      {errorArchivo && (
+        <p
+          id="error-version-corregida"
+          role="alert"
+          className="mt-3 border border-l-4 border-red-200 border-l-red-700 bg-red-50 px-4 py-3 text-sm font-medium text-red-900"
+        >
+          {errorArchivo}
+        </p>
+      )}
 
       {archivo && (
         <div className="mt-4 flex items-center gap-3 border border-line bg-soft/40 px-4 py-3">
@@ -109,7 +131,7 @@ export function EntregaVersionCorregida({
             </p>
             <p className="text-xs text-muted">
               {formatearTamano(archivo.size)} ·{" "}
-              {enviando ? "enviando…" : "pendiente de envío"}
+              {enviando ? "enviando…" : "PDF verificado · pendiente de envío"}
             </p>
           </div>
           <button
@@ -125,7 +147,7 @@ export function EntregaVersionCorregida({
 
       <button
         type="submit"
-        disabled={bloqueado}
+        disabled={bloqueado || validando || !archivo}
         className="btn mt-5 h-10 min-h-10 w-full rounded-full border border-brand bg-brand px-5 text-sm font-semibold text-brand-fg shadow-xs transition hover:border-brand-hover hover:bg-brand-hover hover:text-brand-hover-fg disabled:cursor-not-allowed disabled:border-line disabled:bg-soft disabled:text-muted disabled:opacity-70 sm:w-auto"
       >
         {enviando && (
@@ -136,6 +158,12 @@ export function EntregaVersionCorregida({
         )}
         {enviando ? "Enviando versión…" : "Entregar versión corregida"}
       </button>
+
+      {enviando && (
+        <p role="status" className="mt-3 text-sm text-muted">
+          Subiendo tu versión corregida. No cierres ni recargues esta página.
+        </p>
+      )}
     </form>
   );
 }

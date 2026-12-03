@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { Marca } from "../../components/Marca";
 import { IconoPdf } from "../../components/IconoPdf";
 import { formatearTamano } from "../../articulos/formatearTamano";
+import { validarArchivoPdf } from "../../articulos/validarArchivoPdf";
 import { EntregaVersionCorregida } from "./EntregaVersionCorregida";
 import { infoEstado } from "../../articulos/estados";
 import {
@@ -17,7 +18,6 @@ const TIPOS_VERSION = {
   ORIGINAL: "Original",
   CORREGIDA: "Corregida",
 };
-const TAMANO_MAXIMO_BYTES = 10 * 1024 * 1024;
 
 function formatearFechaHora(valor) {
   if (!valor) return "Sin fecha registrada";
@@ -40,13 +40,6 @@ function formatearFechaLimite(valor) {
   });
 }
 
-function esArchivoPdf(archivo) {
-  return (
-    archivo.type === "application/pdf" ||
-    archivo.name.toLowerCase().endsWith(".pdf")
-  );
-}
-
 // Solo el autor responsable puede cargar versiones (lo exige el servidor).
 // Si el detalle no trae correos para comparar, se deja decidir al servidor.
 function esAutorResponsable(articulo, correoSesion) {
@@ -56,10 +49,28 @@ function esAutorResponsable(articulo, correoSesion) {
   return responsable.email.toLowerCase() === correoSesion.toLowerCase();
 }
 
+const ESTILOS_NOTIFICACION = {
+  exito: "border-emerald-200 border-l-emerald-600 bg-emerald-50 text-emerald-900",
+  error: "border-red-200 border-l-red-700 bg-red-50 text-red-900",
+  aviso: "border-pending-line bg-pending text-pending-fg",
+};
+
+const TITULOS_NOTIFICACION = {
+  exito: "Versión cargada",
+  error: "No se pudo cargar la versión",
+  aviso: "No pudimos confirmar la carga",
+};
+
+const TITULOS_ENTREGA = {
+  exito: "Versión corregida entregada",
+  error: "No se pudo entregar la versión corregida",
+  aviso: "No pudimos confirmar la entrega",
+};
+
 // Mensaje de resultado de la carga (CA-097 éxito · CA-098 error).
 // Al aparecer se desplaza a la vista y recibe el foco para que el autor
 // siempre lo note. Solo existe una notificación a la vez.
-function Notificacion({ tipo, mensaje, alCerrar }) {
+function Notificacion({ tipo, titulo, mensaje, alCerrar }) {
   const referencia = useRef(null);
   const esError = tipo === "error";
 
@@ -83,16 +94,10 @@ function Notificacion({ tipo, mensaje, alCerrar }) {
       role={esError ? "alert" : "status"}
       aria-live={esError ? "assertive" : "polite"}
       aria-atomic="true"
-      className={`mt-4 flex items-start gap-3 border border-l-4 px-4 py-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-highlight ${
-        esError
-          ? "border-red-200 border-l-red-700 bg-red-50 text-red-900"
-          : "border-emerald-200 border-l-emerald-600 bg-emerald-50 text-emerald-900"
-      }`}
+      className={`mt-4 flex items-start gap-3 border border-l-4 px-4 py-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-highlight ${ESTILOS_NOTIFICACION[tipo]}`}
     >
       <div className="min-w-0 flex-1">
-        <p className="font-bold">
-          {esError ? "No se pudo cargar la versión" : "Versión cargada"}
-        </p>
+        <p className="font-bold">{titulo}</p>
         <p className="mt-0.5 font-medium">{mensaje}</p>
       </div>
 
@@ -321,6 +326,9 @@ export function VersionesArticulo() {
   const entradaArchivo = useRef(null);
   const hayArticuloRef = useRef(false);
   const contadorNotificaciones = useRef(0);
+  const seleccionActual = useRef(0);
+  // Título del éxito ya confirmado, por si después falla el refresco.
+  const exitoConfirmado = useRef("");
 
   const [articulo, setArticulo] = useState(null);
   const [plazo, setPlazo] = useState(null);
@@ -330,7 +338,9 @@ export function VersionesArticulo() {
 
   const [archivo, setArchivo] = useState(null);
   const [enviando, setEnviando] = useState(false);
-  // Una sola notificación a la vez: { id, tipo: "exito" | "error", mensaje }.
+  const [validando, setValidando] = useState(false);
+  const [errorArchivo, setErrorArchivo] = useState("");
+  // Una sola a la vez: { id, tipo: "exito" | "error" | "aviso", titulo, mensaje }.
   const [notificacion, setNotificacion] = useState(null);
 
   useEffect(() => {
@@ -357,15 +367,17 @@ export function VersionesArticulo() {
             ? error.message
             : "No se pudo cargar el artículo. Intenta de nuevo.";
 
-        if (hayArticuloRef.current) {
-          // Refresco tras una carga: se conserva la vista y se avisa del fallo.
-          notificar(
-            "error",
-            `La versión se cargó, pero no se pudo actualizar el historial. ${mensaje}`,
-          );
-        } else {
+        if (!hayArticuloRef.current) {
           setErrorDatos(mensaje);
+        } else if (exitoConfirmado.current) {
+          // Refresco tras una carga confirmada: no se presenta como fallo de carga.
+          notificar(
+            "exito",
+            `La versión se cargó, pero no se pudo actualizar el historial. ${mensaje}`,
+            exitoConfirmado.current,
+          );
         }
+        // Sin confirmación se conserva el aviso que ya está en pantalla.
       })
       .finally(() => {
         if (activo) setCargandoDatos(false);
@@ -382,9 +394,14 @@ export function VersionesArticulo() {
     setIntento((n) => n + 1);
   }
 
-  function notificar(tipo, mensaje) {
+  function notificar(tipo, mensaje, titulo = TITULOS_NOTIFICACION[tipo]) {
     contadorNotificaciones.current += 1;
-    setNotificacion({ id: contadorNotificaciones.current, tipo, mensaje });
+    setNotificacion({
+      id: contadorNotificaciones.current,
+      tipo,
+      titulo,
+      mensaje,
+    });
   }
 
   function cerrarNotificacion() {
@@ -392,56 +409,50 @@ export function VersionesArticulo() {
   }
 
   function limpiarArchivo() {
+    // Descarta también una validación que siga en curso.
+    seleccionActual.current += 1;
+    setValidando(false);
+    setErrorArchivo("");
     setArchivo(null);
     if (entradaArchivo.current) entradaArchivo.current.value = "";
   }
 
-  function rechazarArchivo(evento, mensaje) {
-    setArchivo(null);
-    evento.target.value = "";
-    notificar("error", mensaje);
-  }
-
-  function seleccionarArchivo(evento) {
-    const elegido = evento.target.files?.[0] ?? null;
+  async function seleccionarArchivo(evento) {
+    const entrada = evento.target;
+    const elegido = entrada.files?.[0] ?? null;
     // Al elegir otro archivo se descarta cualquier mensaje anterior.
     setNotificacion(null);
 
     if (!elegido) {
-      setArchivo(null);
+      limpiarArchivo();
       return;
     }
 
-    if (!esArchivoPdf(elegido)) {
-      rechazarArchivo(
-        evento,
-        `El archivo "${elegido.name}" no es un PDF. Seleccione un archivo con extensión .pdf.`,
-      );
+    seleccionActual.current += 1;
+    const seleccion = seleccionActual.current;
+    setArchivo(null);
+    setErrorArchivo("");
+    setValidando(true);
+
+    const motivo = await validarArchivoPdf(elegido);
+    // Si entretanto se eligió o se quitó otro archivo, este resultado ya no vale.
+    if (seleccion !== seleccionActual.current) return;
+    setValidando(false);
+
+    if (!motivo) {
+      setArchivo(elegido);
       return;
     }
 
-    if (elegido.size === 0) {
-      rechazarArchivo(
-        evento,
-        `El archivo "${elegido.name}" está vacío. Seleccione un PDF con contenido.`,
-      );
-      return;
-    }
-
-    if (elegido.size > TAMANO_MAXIMO_BYTES) {
-      rechazarArchivo(
-        evento,
-        `El archivo "${elegido.name}" supera el tamaño máximo permitido de 10 MB. Seleccione un PDF más pequeño.`,
-      );
-      return;
-    }
-
-    setArchivo(elegido);
+    entrada.value = "";
+    // La entrega corregida señala el error junto al campo.
+    if (esEntregaCorregida) setErrorArchivo(motivo);
+    else notificar("error", motivo);
   }
 
   async function enviarVersion(evento) {
     evento.preventDefault();
-    if (enviando) return;
+    if (enviando || validando) return;
 
     // Cada intento parte sin alertas previas.
     setNotificacion(null);
@@ -455,28 +466,45 @@ export function VersionesArticulo() {
     }
 
     setEnviando(true);
+    exitoConfirmado.current = "";
+    const titulos = esEntregaCorregida ? TITULOS_ENTREGA : TITULOS_NOTIFICACION;
 
     try {
       const respuesta = await cargarVersionArticulo(token, id, archivo);
       const numero = respuesta?.numero_version;
       const nombre = respuesta?.nombre_archivo || archivo.name;
 
+      const registrada = numero ? `la versión ${numero}` : "una nueva versión";
       notificar(
         "exito",
-        numero
-          ? `La versión ${numero} del artículo se cargó correctamente (archivo: ${nombre}). Es ahora la versión actual.`
-          : `La nueva versión del artículo se cargó correctamente (archivo: ${nombre}).`,
+        esEntregaCorregida
+          ? `Tu documento quedó registrado como ${registrada} (archivo: ${nombre}). Las versiones anteriores se conservan.`
+          : numero
+            ? `La versión ${numero} del artículo se cargó correctamente (archivo: ${nombre}). Es ahora la versión actual.`
+            : `La nueva versión del artículo se cargó correctamente (archivo: ${nombre}).`,
+        titulos.exito,
       );
+      exitoConfirmado.current = titulos.exito;
       limpiarArchivo();
       // Refresca el historial sin reemplazar la pantalla por el esqueleto.
       setIntento((n) => n + 1);
     } catch (error) {
-      notificar(
-        "error",
+      const motivo =
         error instanceof Error
           ? error.message
-          : "No fue posible cargar la versión. Intente de nuevo.",
-      );
+          : "No fue posible cargar la versión. Intente de nuevo.";
+
+      if (error?.sinConfirmacion) {
+        notificar(
+          "aviso",
+          `${motivo}. Antes de reintentar, revise el historial de versiones.`,
+          titulos.aviso,
+        );
+        // Si la versión sí llegó, aparecerá en el historial.
+        setIntento((n) => n + 1);
+      } else {
+        notificar("error", motivo, titulos.error);
+      }
     } finally {
       setEnviando(false);
     }
@@ -637,6 +665,8 @@ export function VersionesArticulo() {
                   <EntregaVersionCorregida
                     archivo={archivo}
                     enviando={enviando}
+                    validando={validando}
+                    errorArchivo={errorArchivo}
                     motivoDeshabilitado={motivoDeshabilitado}
                     entradaArchivo={entradaArchivo}
                     alSeleccionar={seleccionarArchivo}
@@ -653,7 +683,7 @@ export function VersionesArticulo() {
                     <FormularioCarga
                       archivo={archivo}
                       cargando={enviando}
-                      deshabilitado={formularioDeshabilitado}
+                      deshabilitado={formularioDeshabilitado || validando}
                       motivoDeshabilitado={motivoDeshabilitado}
                       entradaArchivo={entradaArchivo}
                       alSeleccionar={seleccionarArchivo}
@@ -667,6 +697,7 @@ export function VersionesArticulo() {
                   <Notificacion
                     key={notificacion.id}
                     tipo={notificacion.tipo}
+                    titulo={notificacion.titulo}
                     mensaje={notificacion.mensaje}
                     alCerrar={cerrarNotificacion}
                   />

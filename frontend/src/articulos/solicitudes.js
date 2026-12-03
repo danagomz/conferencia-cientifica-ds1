@@ -294,6 +294,9 @@ export async function obtenerPlazoPostulacion(token, idConferencia) {
  * POST /api/articulos/<id>/versiones/ (multipart, campo `archivo`).
  * 201 → { mensaje, id_version, numero_version, tipo_version, nombre_archivo }
  * 400 → { mensaje } o { id_conferencia: [..] } (plazo) · 403/404 → { detail } · 502 → { mensaje }
+ *
+ * Solo se resuelve si el servidor confirma la versión creada. El error lleva
+ * `sinConfirmacion` cuando no se sabe si la versión quedó guardada (SDGC-240).
  */
 export async function cargarVersionArticulo(token, idArticulo, archivo) {
   if (!token) throw new Error("Inicie sesión para cargar una versión");
@@ -303,8 +306,10 @@ export async function cargarVersionArticulo(token, idArticulo, archivo) {
   const formulario = new FormData();
   formulario.append("archivo", archivo);
 
+  let respuesta;
+
   try {
-    const respuesta = await axios.post(
+    respuesta = await axios.post(
       `${URL_ARTICULOS}${idArticulo}/versiones/`,
       formulario,
       {
@@ -314,12 +319,28 @@ export async function cargarVersionArticulo(token, idArticulo, archivo) {
         },
       },
     );
-    return respuesta.data;
   } catch (error) {
-    throw new Error(mensajeErrorVersiones(error, "cargar la versión"), {
+    const motivo =
+      error.response?.status === 504
+        ? "El servidor tardó demasiado en responder"
+        : mensajeErrorVersiones(error, "cargar la versión");
+    const fallo = new Error(motivo, {
       cause: error,
     });
+    // Sin respuesta o con la pasarela agotada, el archivo pudo haber llegado.
+    fallo.sinConfirmacion = !error.response || error.response.status === 504;
+    throw fallo;
   }
+
+  if (respuesta.status !== 201 || !respuesta.data?.id_version) {
+    const fallo = new Error(
+      "El servidor respondió de forma inesperada y no confirmó la carga",
+    );
+    fallo.sinConfirmacion = true;
+    throw fallo;
+  }
+
+  return respuesta.data;
 }
 
 export async function obtenerArticulo(token, idArticulo) {
