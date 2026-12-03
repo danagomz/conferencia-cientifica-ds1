@@ -673,3 +673,90 @@ export async function obtenerEvaluadoresAsignados(token, idArticulo) {
     });
   }
 }
+
+function mensajeErrorEvaluacion(error, accion) {
+  if (!axios.isAxiosError(error)) throw error;
+  if (!error.response) {
+    return `No fue posible establecer conexión mientras se intentaba ${accion}`;
+  }
+
+  const datos = error.response.data;
+  const detalle =
+    typeof datos?.detail === "string"
+      ? datos.detail
+      : typeof datos?.mensaje === "string"
+        ? datos.mensaje
+        : "";
+
+  if (error.response.status === 401) {
+    return "Su sesión caducó. Inicie sesión nuevamente";
+  }
+  if (typeof datos === "object" && datos) {
+    for (const valor of Object.values(datos)) {
+      if (typeof valor === "string" && valor.trim()) return valor;
+      if (Array.isArray(valor) && typeof valor[0] === "string") return valor[0];
+    }
+  }
+  return detalle || `No fue posible ${accion}`;
+}
+
+export async function obtenerEvaluacionesArticulo(token, idArticulo) {
+  if (!token) throw new Error("Inicie sesión para consultar evaluaciones");
+  if (!idArticulo) throw new Error("No se indicó el artículo");
+
+  try {
+    const respuesta = await axios.get(
+      `${URL_ARTICULOS}${idArticulo}/evaluaciones/`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    return {
+      articulo: respuesta.data?.articulo ?? null,
+      plazoEvaluacionAbierto: Boolean(
+        respuesta.data?.plazo_evaluacion_abierto,
+      ),
+      evaluaciones: Array.isArray(respuesta.data?.evaluaciones)
+        ? respuesta.data.evaluaciones
+        : [],
+    };
+  } catch (error) {
+    throw new Error(mensajeErrorEvaluacion(error, "consultar evaluaciones"), {
+      cause: error,
+    });
+  }
+}
+
+export async function aceptarEvaluacionArticulo(token, idArticulo) {
+  if (!token) throw new Error("Inicie sesión para aceptar la evaluación");
+  if (!idArticulo) throw new Error("No se indicó el artículo");
+
+  try {
+    const respuesta = await axios.post(
+      `${URL_ARTICULOS}${idArticulo}/evaluaciones/aceptar/`,
+      {},
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    return respuesta.data;
+  } catch (error) {
+    throw new Error(mensajeErrorEvaluacion(error, "aceptar evaluar el artículo"), {
+      cause: error,
+    });
+  }
+}
+
+export async function registrarEvaluacionArticulo(token, idArticulo, datos) {
+  if (!token) throw new Error("Inicie sesión para registrar la evaluación");
+  if (!idArticulo) throw new Error("No se indicó el artículo");
+
+  try {
+    const respuesta = await axios.post(
+      `${URL_ARTICULOS}${idArticulo}/evaluaciones/`,
+      datos,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    return respuesta.data;
+  } catch (error) {
+    throw new Error(mensajeErrorEvaluacion(error, "registrar la evaluación"), {
+      cause: error,
+    });
+  }
+}
