@@ -9,7 +9,12 @@ from storage3.utils import StorageException
 from conferencias.models import LineaTematica, Plazo
 from conferencias.tests_lineas import crear_conferencia, usuario_con_rol
 
-from .models import AutorArticulo, VersionArticulo
+from .models import (
+    AsignacionEvaluador,
+    AutorArticulo,
+    Evaluacion,
+    VersionArticulo,
+)
 from .tests_consulta import crear_articulo
 
 
@@ -93,21 +98,50 @@ class CargarVersionArticuloTests(APITestCase):
     def test_nueva_version_conserva_las_versiones_anteriores(self, subir):
         self.client.force_authenticate(self.autor)
 
+        # 1. Cargar la versión original.
         primera_respuesta = self.client.post(
             self.url,
             {'archivo': self.archivo_pdf('articulo.pdf')},
             format='multipart',
         )
 
+        self.assertEqual(primera_respuesta.status_code, 201)
+
+        # 2. Crear la asignación y evaluación de la versión original.
+        evaluador = usuario_con_rol('evaluador@x.co', 'COMITE')
+
+        asignacion = AsignacionEvaluador.objects.create(
+            id_articulo=self.articulo,
+            id_evaluador=evaluador,
+            id_usuario_asigna=self.autor,
+            estado_asignacion=AsignacionEvaluador.ESTADO_ACEPTADA,
+        )
+
+        version_original = VersionArticulo.objects.get(
+            id_articulo=self.articulo,
+            numero_version=1,
+        )
+
+        evaluacion = Evaluacion.objects.create(
+            id_asignacion=asignacion,
+            id_version=version_original,
+            comentarios='Comentarios sobre la versión original.',
+            calificaciones_por_dimension=[],
+            decision='ACEPTAR',
+            estado_evaluacion='REGISTRADA',
+            tipo_evaluacion='INDIVIDUAL',
+        )
+
+        # 3. Cargar la versión corregida.
         segunda_respuesta = self.client.post(
             self.url,
             {'archivo': self.archivo_pdf('articulo_corregido.pdf')},
             format='multipart',
         )
 
-        self.assertEqual(primera_respuesta.status_code, 201)
         self.assertEqual(segunda_respuesta.status_code, 201)
 
+        # 4. Verificar que se conservan las dos versiones.
         versiones = VersionArticulo.objects.filter(
             id_articulo=self.articulo
         ).order_by('numero_version')
@@ -137,8 +171,25 @@ class CargarVersionArticuloTests(APITestCase):
 
         self.assertEqual(primera_version.id_usuario_carga, self.autor)
         self.assertEqual(segunda_version.id_usuario_carga, self.autor)
-        self.assertEqual(primera_version.id_articulo_id, self.articulo.id_articulo)
-        self.assertEqual(segunda_version.id_articulo_id, self.articulo.id_articulo)
+        self.assertEqual(
+            primera_version.id_articulo_id,
+            self.articulo.id_articulo,
+        )
+        self.assertEqual(
+            segunda_version.id_articulo_id,
+            self.articulo.id_articulo,
+        )
+
+        # 5. Verificar que la evaluación sigue asociada a la versión original.
+        self.assertEqual(evaluacion.id_version, primera_version)
+        self.assertEqual(primera_version.evaluaciones.count(), 1)
+        self.assertEqual(segunda_version.evaluaciones.count(), 0)
+        self.assertEqual(
+            evaluacion.comentarios,
+            'Comentarios sobre la versión original.',
+        )
+
+        subir.assert_called()
         self.assertEqual(subir.call_count, 2)
 
     def test_rechaza_primera_version_con_plazo_vencido(self):
