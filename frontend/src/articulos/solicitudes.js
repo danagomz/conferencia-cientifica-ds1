@@ -711,33 +711,13 @@ export async function obtenerEvaluacionesArticulo(token, idArticulo) {
     );
     return {
       articulo: respuesta.data?.articulo ?? null,
-      plazoEvaluacionAbierto: Boolean(
-        respuesta.data?.plazo_evaluacion_abierto,
-      ),
+      plazoEvaluacionAbierto: Boolean(respuesta.data?.plazo_evaluacion_abierto),
       evaluaciones: Array.isArray(respuesta.data?.evaluaciones)
         ? respuesta.data.evaluaciones
         : [],
     };
   } catch (error) {
     throw new Error(mensajeErrorEvaluacion(error, "consultar evaluaciones"), {
-      cause: error,
-    });
-  }
-}
-
-export async function aceptarEvaluacionArticulo(token, idArticulo) {
-  if (!token) throw new Error("Inicie sesión para aceptar la evaluación");
-  if (!idArticulo) throw new Error("No se indicó el artículo");
-
-  try {
-    const respuesta = await axios.post(
-      `${URL_ARTICULOS}${idArticulo}/evaluaciones/aceptar/`,
-      {},
-      { headers: { Authorization: `Bearer ${token}` } },
-    );
-    return respuesta.data;
-  } catch (error) {
-    throw new Error(mensajeErrorEvaluacion(error, "aceptar evaluar el artículo"), {
       cause: error,
     });
   }

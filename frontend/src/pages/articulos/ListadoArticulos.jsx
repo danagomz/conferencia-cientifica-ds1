@@ -476,15 +476,6 @@ function ListadoArticulos({ modo = "todos" }) {
                   (autor) => autor.email?.toLowerCase() !== correoActual,
                 );
 
-                // SDGC-230: acceso directo a la entrega para el autor responsable.
-                const puedeEntregarCorregida =
-                  art.estado === "ACEPTADO" &&
-                  art.autores.some(
-                    (autor) =>
-                      autor.es_responsable &&
-                      autor.email?.toLowerCase() === correoActual,
-                  );
-
                 return (
                   <div
                     key={art.id}
@@ -502,13 +493,6 @@ function ListadoArticulos({ modo = "todos" }) {
                       {sesion?.rolActivo === "COMITE" && (
                         <div className="mt-2.5 flex flex-wrap items-center gap-2">
                           <Link
-                            to={`/comite/evaluaciones/${art.id}/evaluar`}
-                            onClick={(evento) => evento.stopPropagation()}
-                            className="relative z-20 inline-flex min-h-8 items-center whitespace-nowrap rounded-full border border-highlight bg-panel px-3.5 py-1 text-xs font-bold text-brand transition-colors hover:border-brand hover:bg-brand hover:text-brand-fg"
-                          >
-                            Evaluar artículo
-                          </Link>
-                          <Link
                             to={`/gestion/evaluadores/asignar/${art.id}`}
                             onClick={(evento) => evento.stopPropagation()}
                             className="relative z-20 inline-flex min-h-8 items-center whitespace-nowrap rounded-full border border-highlight bg-panel px-3.5 py-1 text-xs font-bold text-brand transition-colors hover:border-brand hover:bg-brand hover:text-brand-fg"
@@ -520,9 +504,7 @@ function ListadoArticulos({ modo = "todos" }) {
                                 : "Ver evaluadores asignados"}
                           </Link>
                           {art.evaluadores_asignados !== undefined && (
-                            <span
-                              className="inline-flex w-fit items-center whitespace-nowrap text-xs font-semibold text-muted"
-                            >
+                            <span className="inline-flex w-fit items-center whitespace-nowrap text-xs font-semibold text-muted">
                               {art.evaluadores_asignados}/3 evaluadores
                             </span>
                           )}
@@ -599,20 +581,10 @@ function ListadoArticulos({ modo = "todos" }) {
                         </Link>
                         <Link
                           to={`/autor/articulos/${art.id}/versiones`}
-                          aria-label={
-                            puedeEntregarCorregida
-                              ? `Entregar versión corregida de ${art.titulo}`
-                              : `Gestionar versiones de ${art.titulo}`
-                          }
-                          className={`inline-flex min-h-8 items-center whitespace-nowrap rounded-full border px-3.5 py-1 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight ${
-                            puedeEntregarCorregida
-                              ? "border-brand bg-brand text-brand-fg hover:border-brand-hover hover:bg-brand-hover"
-                              : "border-highlight bg-panel text-brand hover:border-brand hover:bg-brand hover:text-brand-fg"
-                          }`}
+                          aria-label={`Gestionar versiones de ${art.titulo}`}
+                          className="inline-flex min-h-8 items-center whitespace-nowrap rounded-full border border-highlight bg-panel px-3.5 py-1 text-xs font-bold text-brand transition-colors hover:border-brand hover:bg-brand hover:text-brand-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight"
                         >
-                          {puedeEntregarCorregida
-                            ? "Entregar versión corregida"
-                            : "Gestionar versiones"}
+                          Gestionar versiones
                         </Link>
                       </div>
                     )}

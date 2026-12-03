@@ -41,10 +41,6 @@ export function InicioRol({ rol }) {
 
   const opcionesAdministracion = [
     {
-      texto: "Mis evaluaciones",
-      ruta: "/gestion/articulos",
-    },
-    {
       texto: "Consultar artículos",
       ruta: "/gestion/articulos",
     },
@@ -64,11 +60,11 @@ export function InicioRol({ rol }) {
 
   // SDGC-212 solo el comité evalúa artículos --> el administrador no
   const opcionesComite = [
-    ...opcionesAdministracion,
     {
-      texto: "Artículos por evaluar",
+      texto: "Mis evaluaciones",
       ruta: "/comite/evaluaciones",
     },
+    ...opcionesAdministracion,
   ];
 
   const opciones =
