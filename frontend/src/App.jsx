@@ -22,6 +22,8 @@ import { AsignacionEvaluadores } from "./pages/evaluadores/AsignacionEvaluadores
 import { MisAsignaciones } from "./pages/evaluadores/MisAsignaciones";
 import { DetalleAsignacion } from "./pages/evaluadores/DetalleAsignacion";
 import { EvaluacionArticulo } from "./pages/evaluadores/EvaluacionArticulo";
+import { RevisionEvaluaciones } from "./pages/comite/RevisionEvaluaciones";
+import { RetroalimentacionArticulo } from "./pages/articulos/RetroalimentacionArticulo";
 
 const EditarUsuario = lazy(() =>
   import("./pages/EditarUsuario").then(({ EditarUsuario: pagina }) => ({
@@ -95,6 +97,20 @@ function PaginaMisArticulos() {
   if (sesion.rolActivo !== "AUTOR")
     return <Navigate to={rutaInicial(sesion)} replace />;
   return <ListadoArticulos modo="propios" />;
+}
+
+function PaginaRetroalimentacionAutor() {
+  const { sesion } = useAutenticacion();
+
+  if (!sesion.rolActivo) {
+    return <Navigate to={RUTA_ELEGIR_ROL} replace />;
+  }
+
+  if (sesion.rolActivo !== "AUTOR") {
+    return <Navigate to={rutaInicial(sesion)} replace />;
+  }
+
+  return <RetroalimentacionArticulo />;
 }
 
 function PaginaVersionesArticulo() {
@@ -209,6 +225,10 @@ function Aplicacion() {
               path="/gestion/usuarios/nuevo"
               element={<PaginaCrearUsuario />}
             />
+            <Route
+              path="/autor/articulos/:id/retroalimentacion"
+              element={<PaginaRetroalimentacionAutor />}
+            />
             <Route path="/gestion/usuarios" element={<PaginaUsuarios />} />
             <Route path="/gestion/articulos" element={<PaginaArticulos />} />
             <Route path="/autor/articulos" element={<PaginaMisArticulos />} />
@@ -245,6 +265,14 @@ function Aplicacion() {
               element={
                 <PaginaSoloComite>
                   <EvaluacionArticulo />
+                </PaginaSoloComite>
+              }
+            />
+            <Route
+              path="/comite/articulos/:idArticulo/evaluaciones"
+              element={
+                <PaginaSoloComite>
+                  <RevisionEvaluaciones />
                 </PaginaSoloComite>
               }
             />
