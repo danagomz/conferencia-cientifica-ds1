@@ -39,6 +39,9 @@ DECISIONES = (DecisionComite.DECISION_ACEPTADO, DecisionComite.DECISION_RECHAZAD
 
 MENSAJE_SOLO_COMITE = 'Solo el comité científico puede registrar o consultar la decisión.'
 MENSAJE_SIN_MAYORIA = 'El artículo aún no tiene una mayoría de aceptación o de rechazo.'
+MENSAJE_EVALUACIONES_PENDIENTES = (
+    'No se puede registrar la decisión del comité hasta contar con las tres evaluaciones.'
+)
 MENSAJE_DECISION_NO_COINCIDE = 'La decisión debe coincidir con la mayoría de los evaluadores: {mayoria}.'
 MENSAJE_YA_DECIDIDO = 'El comité ya registró la decisión de este artículo.'
 MENSAJE_SIN_DECISION = 'El comité aún no ha registrado la decisión de este artículo.'
@@ -157,6 +160,15 @@ class DecisionComiteView(APIView):
             if fundamentos_mencionan_evaluador(articulo, datos['fundamentos']):
                 raise ValidationError({'fundamentos': [MENSAJE_FUNDAMENTOS_CON_JURADO]})
 
+            evaluaciones = Evaluacion.objects.filter(
+                id_version__id_articulo=articulo, id_version__tipo_version='ORIGINAL'
+            )
+
+            if evaluaciones.count() < 3:
+                raise ValidationError({
+                    'decision': [MENSAJE_EVALUACIONES_PENDIENTES]
+                })
+
             mayoria = decision_por_mayoria(articulo)
             if mayoria is None:
                 raise ValidationError({'decision': [MENSAJE_SIN_MAYORIA]})
@@ -165,9 +177,6 @@ class DecisionComiteView(APIView):
                     {'decision': [MENSAJE_DECISION_NO_COINCIDE.format(mayoria=mayoria)]}
                 )
 
-            evaluaciones = Evaluacion.objects.filter(
-                id_version__id_articulo=articulo, id_version__tipo_version='ORIGINAL'
-            )
             decision = DecisionComite.objects.create(
                 id_articulo=articulo,
                 id_usuario_decide=request.user,
