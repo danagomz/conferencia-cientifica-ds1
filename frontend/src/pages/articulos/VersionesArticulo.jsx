@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { Marca } from "../../components/Marca";
 import { IconoPdf } from "../../components/IconoPdf";
 import { formatearTamano } from "../../articulos/formatearTamano";
+import { validarArchivoPdf } from "../../articulos/validarArchivoPdf";
 import { EntregaVersionCorregida } from "./EntregaVersionCorregida";
 import { infoEstado } from "../../articulos/estados";
 import {
@@ -17,7 +18,6 @@ const TIPOS_VERSION = {
   ORIGINAL: "Original",
   CORREGIDA: "Corregida",
 };
-const TAMANO_MAXIMO_BYTES = 10 * 1024 * 1024;
 
 function formatearFechaHora(valor) {
   if (!valor) return "Sin fecha registrada";
@@ -38,13 +38,6 @@ function formatearFechaLimite(valor) {
     month: "long",
     year: "numeric",
   });
-}
-
-function esArchivoPdf(archivo) {
-  return (
-    archivo.type === "application/pdf" ||
-    archivo.name.toLowerCase().endsWith(".pdf")
-  );
 }
 
 // Solo el autor responsable puede cargar versiones (lo exige el servidor).
@@ -321,6 +314,7 @@ export function VersionesArticulo() {
   const entradaArchivo = useRef(null);
   const hayArticuloRef = useRef(false);
   const contadorNotificaciones = useRef(0);
+  const seleccionActual = useRef(0);
 
   const [articulo, setArticulo] = useState(null);
   const [plazo, setPlazo] = useState(null);
@@ -330,6 +324,8 @@ export function VersionesArticulo() {
 
   const [archivo, setArchivo] = useState(null);
   const [enviando, setEnviando] = useState(false);
+  const [validando, setValidando] = useState(false);
+  const [errorArchivo, setErrorArchivo] = useState("");
   // Una sola notificación a la vez: { id, tipo: "exito" | "error", mensaje }.
   const [notificacion, setNotificacion] = useState(null);
 
@@ -392,56 +388,50 @@ export function VersionesArticulo() {
   }
 
   function limpiarArchivo() {
+    // Descarta también una validación que siga en curso.
+    seleccionActual.current += 1;
+    setValidando(false);
+    setErrorArchivo("");
     setArchivo(null);
     if (entradaArchivo.current) entradaArchivo.current.value = "";
   }
 
-  function rechazarArchivo(evento, mensaje) {
-    setArchivo(null);
-    evento.target.value = "";
-    notificar("error", mensaje);
-  }
-
-  function seleccionarArchivo(evento) {
-    const elegido = evento.target.files?.[0] ?? null;
+  async function seleccionarArchivo(evento) {
+    const entrada = evento.target;
+    const elegido = entrada.files?.[0] ?? null;
     // Al elegir otro archivo se descarta cualquier mensaje anterior.
     setNotificacion(null);
 
     if (!elegido) {
-      setArchivo(null);
+      limpiarArchivo();
       return;
     }
 
-    if (!esArchivoPdf(elegido)) {
-      rechazarArchivo(
-        evento,
-        `El archivo "${elegido.name}" no es un PDF. Seleccione un archivo con extensión .pdf.`,
-      );
+    seleccionActual.current += 1;
+    const seleccion = seleccionActual.current;
+    setArchivo(null);
+    setErrorArchivo("");
+    setValidando(true);
+
+    const motivo = await validarArchivoPdf(elegido);
+    // Si entretanto se eligió o se quitó otro archivo, este resultado ya no vale.
+    if (seleccion !== seleccionActual.current) return;
+    setValidando(false);
+
+    if (!motivo) {
+      setArchivo(elegido);
       return;
     }
 
-    if (elegido.size === 0) {
-      rechazarArchivo(
-        evento,
-        `El archivo "${elegido.name}" está vacío. Seleccione un PDF con contenido.`,
-      );
-      return;
-    }
-
-    if (elegido.size > TAMANO_MAXIMO_BYTES) {
-      rechazarArchivo(
-        evento,
-        `El archivo "${elegido.name}" supera el tamaño máximo permitido de 10 MB. Seleccione un PDF más pequeño.`,
-      );
-      return;
-    }
-
-    setArchivo(elegido);
+    entrada.value = "";
+    // La entrega corregida señala el error junto al campo.
+    if (esEntregaCorregida) setErrorArchivo(motivo);
+    else notificar("error", motivo);
   }
 
   async function enviarVersion(evento) {
     evento.preventDefault();
-    if (enviando) return;
+    if (enviando || validando) return;
 
     // Cada intento parte sin alertas previas.
     setNotificacion(null);
@@ -637,6 +627,8 @@ export function VersionesArticulo() {
                   <EntregaVersionCorregida
                     archivo={archivo}
                     enviando={enviando}
+                    validando={validando}
+                    errorArchivo={errorArchivo}
                     motivoDeshabilitado={motivoDeshabilitado}
                     entradaArchivo={entradaArchivo}
                     alSeleccionar={seleccionarArchivo}
@@ -653,7 +645,7 @@ export function VersionesArticulo() {
                     <FormularioCarga
                       archivo={archivo}
                       cargando={enviando}
-                      deshabilitado={formularioDeshabilitado}
+                      deshabilitado={formularioDeshabilitado || validando}
                       motivoDeshabilitado={motivoDeshabilitado}
                       entradaArchivo={entradaArchivo}
                       alSeleccionar={seleccionarArchivo}
