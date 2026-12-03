@@ -19,6 +19,8 @@ import { VersionesArticulo } from "./pages/articulos/VersionesArticulo";
 import { EditarArticulo } from "./pages/articulos/EditarArticulo";
 import { ListadoUsuarios } from "./pages/usuarios/ListadoUsuarios";
 import { AsignacionEvaluadores } from "./pages/evaluadores/AsignacionEvaluadores";
+import { MisAsignaciones } from "./pages/evaluadores/MisAsignaciones";
+import { DetalleAsignacion } from "./pages/evaluadores/DetalleAsignacion";
 
 const EditarUsuario = lazy(() =>
   import("./pages/EditarUsuario").then(({ EditarUsuario: pagina }) => ({
@@ -58,6 +60,15 @@ function PaginaAsignacionEvaluadores() {
   }
 
   return <AsignacionEvaluadores />;
+}
+
+// SDGC-212 pantallas del evaluador son solo para el rol activo COMITE.
+function PaginaSoloComite({ children }) {
+  const { sesion } = useAutenticacion();
+  if (!sesion.rolActivo) return <Navigate to={RUTA_ELEGIR_ROL} replace />;
+  if (sesion.rolActivo !== "COMITE")
+    return <Navigate to={rutaInicial(sesion)} replace />;
+  return children;
 }
 
 function PaginaSoloRol({ rol }) {
@@ -211,6 +222,22 @@ function Aplicacion() {
             <Route
               path="/gestion/evaluadores/asignar/:idArticulo"
               element={<PaginaAsignacionEvaluadores />}
+            />
+            <Route
+              path="/comite/evaluaciones"
+              element={
+                <PaginaSoloComite>
+                  <MisAsignaciones />
+                </PaginaSoloComite>
+              }
+            />
+            <Route
+              path="/comite/evaluaciones/:idArticulo"
+              element={
+                <PaginaSoloComite>
+                  <DetalleAsignacion />
+                </PaginaSoloComite>
+              }
             />
             {Object.entries(ROLES_DISPONIBLES).map(([rol, informacion]) => (
               <Route
