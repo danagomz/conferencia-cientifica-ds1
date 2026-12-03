@@ -1,6 +1,6 @@
 // SDGC-212: pequeñas ayudas compartidas por las pantallas del evaluador.
 
-// Ruta de la pantalla para registrar la evaluación --> Provisional, depende de implementación de 211.
+// Formulario de captura; el detalle de la asignación ofrece el acceso cuando procede.
 export function rutaRegistrarEvaluacion(idArticulo) {
   return `/comite/evaluaciones/${idArticulo}/evaluar`;
 }

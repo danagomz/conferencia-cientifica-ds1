@@ -1,17 +1,17 @@
 // SDGC-211 (HU-016): formulario con el que el evaluador registra su evaluación.
 // Se llega desde «Ver artículo» → «Registrar evaluación» (/comite/evaluaciones/:idArticulo/evaluar).
 import { useEffect, useState } from "react";
-import { Link, Navigate, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { Marca } from "../../components/Marca";
 import { useAutenticacion } from "../../autenticacion/useAutenticacion";
 import {
-  obtenerArticulo,
   obtenerEvaluacionesArticulo,
   registrarEvaluacionArticulo,
 } from "../../articulos/solicitudes";
 import {
   ESTADO_ACEPTADA,
   abrirPdfEnPestanaNueva,
+  consultarArticuloAsignado,
   listarMisAsignaciones,
 } from "../../evaluaciones/solicitudes";
 import {
@@ -36,6 +36,7 @@ export function EvaluacionArticulo() {
     asignacion: null,
     articulo: null,
     evaluaciones: [],
+    plazoEvaluacionAbierto: false,
     error: "",
   });
   const [intento, establecerIntento] = useState(0);
@@ -55,32 +56,49 @@ export function EvaluacionArticulo() {
   // Cargando se deduce la petición vigente aún no tiene resultado guardado.
   const clave = `${idArticulo}|${intento}`;
   const cargando = resultado.clave !== clave;
-  const { asignacion, articulo, evaluaciones } = resultado;
+  const {
+    asignacion,
+    articulo,
+    evaluaciones,
+    plazoEvaluacionAbierto,
+  } = resultado;
   const error = errorAccion || (cargando ? "" : resultado.error);
 
   useEffect(() => {
     let activo = true;
 
     async function cargar() {
-      // Mi asignación sale de «mis asignaciones» --> solo trae las del usuario autenticado.
-      const todas = await listarMisAsignaciones(
+      const asignaciones = await listarMisAsignaciones(
         sesion.tokenAcceso,
         sesion.rolActivo,
       );
-      const mia =
-        todas.find((item) => String(item.articulo.id) === String(idArticulo)) ??
-        null;
-      if (!mia || mia.estado_asignacion !== ESTADO_ACEPTADA) {
-        return { asignacion: mia, articulo: null, evaluaciones: [] };
+      const miAsignacion =
+        asignaciones.find(
+          (item) => String(item.articulo.id) === String(idArticulo),
+        ) ?? null;
+
+      if (!miAsignacion || miAsignacion.estado_asignacion !== ESTADO_ACEPTADA) {
+        return {
+          asignacion: miAsignacion,
+          articulo: null,
+          evaluaciones: [],
+          plazoEvaluacionAbierto: false,
+        };
       }
+
       const [detalle, respuesta] = await Promise.all([
-        obtenerArticulo(sesion.tokenAcceso, idArticulo),
+        consultarArticuloAsignado(
+          sesion.tokenAcceso,
+          sesion.rolActivo,
+          idArticulo,
+        ),
         obtenerEvaluacionesArticulo(sesion.tokenAcceso, idArticulo),
       ]);
       return {
-        asignacion: mia,
+        asignacion: miAsignacion,
         articulo: detalle,
         evaluaciones: respuesta.evaluaciones,
+        plazoEvaluacionAbierto: respuesta.plazoEvaluacionAbierto,
       };
     }
 
@@ -95,6 +113,7 @@ export function EvaluacionArticulo() {
             asignacion: null,
             articulo: null,
             evaluaciones: [],
+            plazoEvaluacionAbierto: false,
             error: errorCarga.message,
           });
       });
@@ -171,11 +190,14 @@ export function EvaluacionArticulo() {
   const evaluacionPropia =
     evaluacionRegistrada ??
     evaluaciones.find(
-      (evaluacion) => evaluacion.id_asignacion === asignacion?.id_asignacion,
+      (evaluacion) =>
+        evaluacion.id_asignacion === asignacion?.id_asignacion &&
+        String(evaluacion.id_version) === String(asignacion?.version?.id),
     );
   const propiaEntregada = Boolean(evaluacionPropia);
   const plazo = asignacion?.plazo_evaluacion ?? null;
-  const plazoAbierto = plazo?.abierto === true;
+  const plazoAbierto =
+    plazo?.abierto === true && plazoEvaluacionAbierto === true;
   const puedeEvaluar =
     Boolean(asignacion?.version) && plazoAbierto && !propiaEntregada;
 
@@ -245,8 +267,19 @@ export function EvaluacionArticulo() {
             </div>
           )
         ) : asignacion.estado_asignacion !== ESTADO_ACEPTADA ? (
-          // Antes de evaluar hay que aceptar la asignación: eso se hace en el detalle.
-          <Navigate to={rutaDetalleAsignacion(idArticulo)} replace />
+          <section className="rounded-2xl border border-line bg-panel p-6">
+            <p className="font-bold">Asignación pendiente de aceptar</p>
+            <p className="mt-2 text-sm leading-6 text-muted">
+              Acepte la asignación desde el detalle antes de registrar su
+              evaluación.
+            </p>
+            <Link
+              to={rutaDetalleAsignacion(idArticulo)}
+              className="btn mt-5 min-h-12 rounded-full border-0 bg-brand px-5 text-brand-fg hover:bg-brand-hover"
+            >
+              Ir al detalle de la asignación
+            </Link>
+          </section>
         ) : (
           <div className="animate-rise">
             <section className="rounded-2xl border border-line bg-panel p-5 shadow-sm sm:p-7">

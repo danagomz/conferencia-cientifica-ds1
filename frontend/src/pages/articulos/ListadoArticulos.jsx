@@ -493,6 +493,13 @@ function ListadoArticulos({ modo = "todos" }) {
                       {sesion?.rolActivo === "COMITE" && (
                         <div className="mt-2.5 flex flex-wrap items-center gap-2">
                           <Link
+                            to={`/comite/evaluaciones/${art.id}`}
+                            onClick={(evento) => evento.stopPropagation()}
+                            className="relative z-20 inline-flex min-h-8 items-center whitespace-nowrap rounded-full border border-highlight bg-panel px-3.5 py-1 text-xs font-bold text-brand transition-colors hover:border-brand hover:bg-brand hover:text-brand-fg"
+                          >
+                            Ver asignación
+                          </Link>
+                          <Link
                             to={`/gestion/evaluadores/asignar/${art.id}`}
                             onClick={(evento) => evento.stopPropagation()}
                             className="relative z-20 inline-flex min-h-8 items-center whitespace-nowrap rounded-full border border-highlight bg-panel px-3.5 py-1 text-xs font-bold text-brand transition-colors hover:border-brand hover:bg-brand hover:text-brand-fg"
