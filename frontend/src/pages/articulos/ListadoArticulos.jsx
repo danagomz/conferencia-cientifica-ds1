@@ -476,6 +476,15 @@ function ListadoArticulos({ modo = "todos" }) {
                   (autor) => autor.email?.toLowerCase() !== correoActual,
                 );
 
+                // SDGC-230: acceso directo a la entrega para el autor responsable.
+                const puedeEntregarCorregida =
+                  art.estado === "ACEPTADO" &&
+                  art.autores.some(
+                    (autor) =>
+                      autor.es_responsable &&
+                      autor.email?.toLowerCase() === correoActual,
+                  );
+
                 return (
                   <div
                     key={art.id}
@@ -590,10 +599,20 @@ function ListadoArticulos({ modo = "todos" }) {
                         </Link>
                         <Link
                           to={`/autor/articulos/${art.id}/versiones`}
-                          aria-label={`Gestionar versiones de ${art.titulo}`}
-                          className="inline-flex min-h-8 items-center whitespace-nowrap rounded-full border border-highlight bg-panel px-3.5 py-1 text-xs font-bold text-brand transition-colors hover:border-brand hover:bg-brand hover:text-brand-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight"
+                          aria-label={
+                            puedeEntregarCorregida
+                              ? `Entregar versión corregida de ${art.titulo}`
+                              : `Gestionar versiones de ${art.titulo}`
+                          }
+                          className={`inline-flex min-h-8 items-center whitespace-nowrap rounded-full border px-3.5 py-1 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight ${
+                            puedeEntregarCorregida
+                              ? "border-brand bg-brand text-brand-fg hover:border-brand-hover hover:bg-brand-hover"
+                              : "border-highlight bg-panel text-brand hover:border-brand hover:bg-brand hover:text-brand-fg"
+                          }`}
                         >
-                          Gestionar versiones
+                          {puedeEntregarCorregida
+                            ? "Entregar versión corregida"
+                            : "Gestionar versiones"}
                         </Link>
                       </div>
                     )}
