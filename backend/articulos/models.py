@@ -340,3 +340,33 @@ class NotificacionDecision(models.Model):
 
     def __str__(self):
         return f'{self.destinatario} - {self.estado_envio}'
+
+
+class RecordatorioEvaluador(models.Model):
+    """Recordatorio por correo enviado a un evaluador con una evaluación pendiente (HU-033, SDGC-287)."""
+
+    ESTADO_ENVIADO = 'ENVIADO'
+    ESTADO_FALLIDO = 'FALLIDO'
+
+    id_recordatorio = models.AutoField(primary_key=True)
+
+    id_asignacion = models.ForeignKey(
+        AsignacionEvaluador,
+        on_delete=models.CASCADE,
+        db_column='id_asignacion',
+        related_name='recordatorios'
+    )
+
+    destinatario = models.EmailField(max_length=254)
+    asunto = models.CharField(max_length=255)
+    estado_envio = models.CharField(max_length=30)
+    fecha_envio = models.DateTimeField(default=timezone.now)
+    fecha_limite = models.DateTimeField()
+
+    class Meta:
+        db_table = 'recordatorio_evaluador'
+        verbose_name = 'Recordatorio a evaluador'
+        verbose_name_plural = 'Recordatorios a evaluadores'
+
+    def __str__(self):
+        return f'{self.destinatario} - {self.estado_envio}'
