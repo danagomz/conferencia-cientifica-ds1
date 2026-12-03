@@ -155,9 +155,10 @@ export function EvaluacionArticulo() {
     }
   }
 
-  const propiaEntregada = evaluaciones.some(
+  const evaluacionPropia = evaluaciones.find(
     (evaluacion) => evaluacion.id_asignacion,
   );
+  const propiaEntregada = Boolean(evaluacionPropia);
   const aceptada =
     asignacion?.estado_asignacion === "ACEPTADA";
   const puedeEvaluar =
@@ -237,19 +238,93 @@ export function EvaluacionArticulo() {
                 <p className="font-semibold">No tiene una asignación para evaluar este artículo.</p>
               </div>
             ) : propiaEntregada ? (
-              <div className="mt-6 rounded-2xl border border-line bg-panel p-6">
-                <p className="font-bold text-fg">Evaluación entregada</p>
-                <p className="mt-2 text-sm text-muted">
-                  Ya registró su evaluación. Las demás evaluaciones solo se muestran cuando corresponda.
-                </p>
-                {evaluaciones.filter((evaluacion) => evaluacion.id_asignacion).map((evaluacion) => (
-                  <article key={evaluacion.id_evaluacion} className="mt-5 border-t border-line pt-5">
-                    <p className="text-xs font-bold uppercase tracking-wider text-muted">Decisión</p>
-                    <p className="mt-1 font-bold">{evaluacion.decision}</p>
-                    <p className="mt-4 whitespace-pre-line text-sm leading-6 text-muted">{evaluacion.comentarios}</p>
-                  </article>
-                ))}
-              </div>
+              <section
+                role="status"
+                aria-live="polite"
+                className="mt-6 animate-rise overflow-hidden rounded-2xl border border-line bg-panel shadow-sm"
+              >
+                <div className="bg-brand px-5 py-5 text-brand-fg sm:px-7">
+                  <div className="flex items-center gap-3">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-fg text-brand">
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        className="h-5 w-5"
+                      >
+                        <path
+                          d="M5 12.5l4 4L19 7"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    </span>
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-widest">
+                        Confirmación
+                      </p>
+                      <h2 className="mt-1 text-xl font-bold">
+                        Evaluación registrada
+                      </h2>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-5 sm:p-7">
+                  <p className="text-sm leading-6 text-muted">
+                    Su evaluación quedó asociada al artículo y a la versión seleccionada.
+                  </p>
+
+                  <dl className="mt-5 grid gap-4 border-y border-line py-5 sm:grid-cols-3">
+                    <div>
+                      <dt className="text-xs font-bold uppercase tracking-wider text-muted">
+                        Versión
+                      </dt>
+                      <dd className="mt-1 font-semibold text-fg">
+                        Versión {evaluacionPropia.numero_version}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs font-bold uppercase tracking-wider text-muted">
+                        Decisión
+                      </dt>
+                      <dd className="mt-1 font-bold text-fg">
+                        {evaluacionPropia.decision}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs font-bold uppercase tracking-wider text-muted">
+                        Estado
+                      </dt>
+                      <dd className="mt-1 font-semibold text-fg">
+                        Registrada
+                      </dd>
+                    </div>
+                  </dl>
+
+                  {evaluacionPropia.comentarios && (
+                    <div className="mt-5">
+                      <p className="text-xs font-bold uppercase tracking-wider text-muted">
+                        Comentarios generales
+                      </p>
+                      <p className="mt-2 whitespace-pre-line text-sm leading-6 text-fg">
+                        {evaluacionPropia.comentarios}
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="mt-6 flex justify-end">
+                    <Link
+                      to="/comite"
+                      className="btn min-h-12 rounded-full border border-brand bg-panel px-5 font-semibold text-brand transition hover:bg-brand hover:text-brand-fg"
+                    >
+                      Volver al panel
+                    </Link>
+                  </div>
+                </div>
+              </section>
             ) : !aceptada ? (
               <section className="mt-6 rounded-2xl border border-line bg-panel p-6">
                 <p className="font-bold">Confirmación de asignación</p>
@@ -436,7 +511,7 @@ export function EvaluacionArticulo() {
               </form>
             )}
 
-            {mensaje && (
+            {mensaje && !propiaEntregada && (
               <p role="status" className="mt-5 rounded-lg border border-line bg-panel px-4 py-3 text-sm font-semibold">
                 {mensaje}
               </p>
