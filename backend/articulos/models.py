@@ -264,3 +264,79 @@ class Evaluacion(models.Model):
 
     def __str__(self):
         return f'Evaluación {self.id_evaluacion}'
+
+
+class DecisionComite(models.Model):
+    """Decisión final del comité sobre un artículo y sus fundamentos (HU-017, SDGC-221)."""
+
+    DECISION_ACEPTADO = 'ACEPTADO'
+    DECISION_RECHAZADO = 'RECHAZADO'
+
+    id_decision = models.AutoField(primary_key=True)
+
+    id_articulo = models.OneToOneField(
+        Articulo,
+        on_delete=models.CASCADE,
+        db_column='id_articulo',
+        related_name='decision_comite'
+    )
+
+    id_usuario_decide = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        db_column='id_usuario_decide',
+        related_name='decisiones_comite'
+    )
+
+    decision = models.CharField(max_length=30)
+    fundamentos = models.TextField()
+    total_aceptaciones = models.PositiveSmallIntegerField()
+    total_rechazos = models.PositiveSmallIntegerField()
+    fecha_decision = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = 'decision_comite'
+        verbose_name = 'Decisión del comité'
+        verbose_name_plural = 'Decisiones del comité'
+
+    def __str__(self):
+        return f'{self.id_articulo.titulo}: {self.decision}'
+
+
+class NotificacionDecision(models.Model):
+    """Correo enviado a un autor con la decisión del comité y su consulta (HU-017, SDGC-379)."""
+
+    ESTADO_ENVIADA = 'ENVIADA'
+    ESTADO_FALLIDA = 'FALLIDA'
+
+    id_notificacion = models.AutoField(primary_key=True)
+
+    id_decision = models.ForeignKey(
+        DecisionComite,
+        on_delete=models.CASCADE,
+        db_column='id_decision',
+        related_name='notificaciones'
+    )
+
+    id_autor = models.ForeignKey(
+        AutorArticulo,
+        on_delete=models.SET_NULL,
+        db_column='id_autor_articulo',
+        related_name='notificaciones_decision',
+        null=True,
+        blank=True
+    )
+
+    destinatario = models.EmailField(max_length=254)
+    asunto = models.CharField(max_length=255)
+    estado_envio = models.CharField(max_length=30)
+    fecha_envio = models.DateTimeField(default=timezone.now)
+    fecha_consulta = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'notificacion_decision'
+        verbose_name = 'Notificación de decisión'
+        verbose_name_plural = 'Notificaciones de decisión'
+
+    def __str__(self):
+        return f'{self.destinatario} - {self.estado_envio}'

@@ -7,6 +7,8 @@ from conferencias.models import LineaTematica, Plazo
 from conferencias.tests_lineas import crear_conferencia, usuario_con_rol
 
 from .evaluaciones import (
+    cumple_mayoria_aceptacion,
+    cumple_mayoria_rechazo,
     MENSAJE_NO_ACEPTADA,
     MENSAJE_SIN_ACCESO_EVALUACIONES,
     MENSAJE_NO_ASIGNADO,
@@ -362,6 +364,46 @@ class AccesoEvaluacionesPorRolTests(APITestCase):
         )
         self.url = f'/api/articulos/{self.articulo.pk}/evaluaciones/'
 
+    def crear_evaluacion_adicional(self, decision):
+        otro_evaluador = usuario_con_rol('eva2@x.co', 'COMITE')
+        asignacion = AsignacionEvaluador.objects.create(
+            id_articulo=self.articulo,
+            id_evaluador=otro_evaluador,
+            id_usuario_asigna=self.admin,
+            estado_asignacion=AsignacionEvaluador.ESTADO_ACEPTADA,
+        )
+        return Evaluacion.objects.create(
+            id_asignacion=asignacion,
+            id_version=self.version,
+            comentarios='Evaluación adicional',
+            decision=decision,
+            estado_evaluacion='REGISTRADA',
+            tipo_evaluacion='INDIVIDUAL',
+            calificaciones_por_dimension=[],
+        )
+
+    def test_comite_consulta_el_conteo_de_decisiones(self):
+        self.crear_evaluacion_adicional('RECHAZAR')
+
+        self.client.force_authenticate(self.comite)
+        cuerpo = self.client.get(self.url).json()
+
+        self.assertEqual(cuerpo['conteo_decisiones'], {
+            'aceptar': 1,
+            'rechazar': 1,
+        })
+
+    def test_autor_consulta_el_conteo_sin_identificar_a_los_jurados(self):
+        self.crear_evaluacion_adicional('RECHAZAR')
+
+        self.client.force_authenticate(self.autor)
+        cuerpo = self.client.get(self.url).json()
+
+        self.assertEqual(cuerpo['conteo_decisiones'], {
+            'aceptar': 1,
+            'rechazar': 1,
+        })
+
     def test_administrador_ve_todas_las_evaluaciones_identificando_la_asignacion(self):
         self.client.force_authenticate(self.admin)
         cuerpo = self.client.get(self.url).json()
@@ -409,3 +451,135 @@ class AccesoEvaluacionesPorRolTests(APITestCase):
         for usuario in (self.admin, self.comite, self.autor):
             self.client.force_authenticate(usuario)
             self.assertEqual(self.client.post(self.url, datos(), format='json').status_code, 403)
+
+    def test_una_aceptacion_no_cumple_mayoria(self):
+        self.assertFalse(cumple_mayoria_aceptacion(self.articulo))
+
+    def test_dos_aceptaciones_cumplen_mayoria(self):
+        self.crear_evaluacion_adicional('ACEPTAR')
+
+        self.assertTrue(cumple_mayoria_aceptacion(self.articulo))
+
+    def test_tres_aceptaciones_cumplen_mayoria(self):
+        self.crear_evaluacion_adicional('ACEPTAR')
+
+        otro_evaluador = usuario_con_rol('eva3@x.co', 'COMITE')
+        asignacion = AsignacionEvaluador.objects.create(
+            id_articulo=self.articulo,
+            id_evaluador=otro_evaluador,
+            id_usuario_asigna=self.admin,
+            estado_asignacion=AsignacionEvaluador.ESTADO_ACEPTADA,
+        )
+        Evaluacion.objects.create(
+            id_asignacion=asignacion,
+            id_version=self.version,
+            comentarios='Evaluación adicional',
+            decision='ACEPTAR',
+            estado_evaluacion='REGISTRADA',
+            tipo_evaluacion='INDIVIDUAL',
+            calificaciones_por_dimension=[],
+        )
+
+        self.assertTrue(cumple_mayoria_aceptacion(self.articulo))
+
+    def test_aceptaciones_de_version_corregida_no_cuentan(self):
+        version_corregida = crear_version(
+            self.articulo, self.autor, numero=2
+        )
+
+        for correo in ('eva2@x.co', 'eva3@x.co'):
+            evaluador = usuario_con_rol(correo, 'COMITE')
+            asignacion = AsignacionEvaluador.objects.create(
+                id_articulo=self.articulo,
+                id_evaluador=evaluador,
+                id_usuario_asigna=self.admin,
+                estado_asignacion=AsignacionEvaluador.ESTADO_ACEPTADA,
+            )
+            Evaluacion.objects.create(
+                id_asignacion=asignacion,
+                id_version=version_corregida,
+                comentarios='Evaluación de versión corregida',
+                decision='ACEPTAR',
+                estado_evaluacion='REGISTRADA',
+                tipo_evaluacion='INDIVIDUAL',
+                calificaciones_por_dimension=[],
+            )
+
+        self.assertFalse(cumple_mayoria_aceptacion(self.articulo))
+
+    def test_un_rechazo_no_cumple_mayoria(self):
+        self.crear_evaluacion_adicional('RECHAZAR')
+
+        self.assertFalse(cumple_mayoria_rechazo(self.articulo))
+
+    def test_dos_rechazos_cumplen_mayoria(self):
+        self.crear_evaluacion_adicional('RECHAZAR')
+
+        otro_evaluador = usuario_con_rol('eva3@x.co', 'COMITE')
+        asignacion = AsignacionEvaluador.objects.create(
+            id_articulo=self.articulo,
+            id_evaluador=otro_evaluador,
+            id_usuario_asigna=self.admin,
+            estado_asignacion=AsignacionEvaluador.ESTADO_ACEPTADA,
+        )
+        Evaluacion.objects.create(
+            id_asignacion=asignacion,
+            id_version=self.version,
+            comentarios='Evaluación adicional',
+            decision='RECHAZAR',
+            estado_evaluacion='REGISTRADA',
+            tipo_evaluacion='INDIVIDUAL',
+            calificaciones_por_dimension=[],
+        )
+
+        self.assertTrue(cumple_mayoria_rechazo(self.articulo))
+
+    def test_tres_rechazos_cumplen_mayoria(self):
+        Evaluacion.objects.filter(id_asignacion=self.asignacion).update(
+            decision='RECHAZAR'
+        )
+        self.crear_evaluacion_adicional('RECHAZAR')
+
+        otro_evaluador = usuario_con_rol('eva3@x.co', 'COMITE')
+        asignacion = AsignacionEvaluador.objects.create(
+            id_articulo=self.articulo,
+            id_evaluador=otro_evaluador,
+            id_usuario_asigna=self.admin,
+            estado_asignacion=AsignacionEvaluador.ESTADO_ACEPTADA,
+        )
+        Evaluacion.objects.create(
+            id_asignacion=asignacion,
+            id_version=self.version,
+            comentarios='Evaluación adicional',
+            decision='RECHAZAR',
+            estado_evaluacion='REGISTRADA',
+            tipo_evaluacion='INDIVIDUAL',
+            calificaciones_por_dimension=[],
+        )
+
+        self.assertTrue(cumple_mayoria_rechazo(self.articulo))
+
+    def test_rechazos_de_version_corregida_no_cuentan(self):
+        version_corregida = crear_version(
+            self.articulo, self.autor, numero=2
+        )
+
+        for correo in ('eva2@x.co', 'eva3@x.co'):
+            evaluador = usuario_con_rol(correo, 'COMITE')
+            asignacion = AsignacionEvaluador.objects.create(
+                id_articulo=self.articulo,
+                id_evaluador=evaluador,
+                id_usuario_asigna=self.admin,
+                estado_asignacion=AsignacionEvaluador.ESTADO_ACEPTADA,
+            )
+            Evaluacion.objects.create(
+                id_asignacion=asignacion,
+                id_version=version_corregida,
+                comentarios='Evaluación de versión corregida',
+                decision='RECHAZAR',
+                estado_evaluacion='REGISTRADA',
+                tipo_evaluacion='INDIVIDUAL',
+                calificaciones_por_dimension=[],
+            )
+
+        self.assertFalse(cumple_mayoria_rechazo(self.articulo))

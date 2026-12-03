@@ -42,6 +42,28 @@ MENSAJE_YA_EVALUADA = 'Ya registraste tu evaluación de esta versión del artíc
 MENSAJE_ACEPTADA = 'Aceptaste evaluar este artículo.'
 MENSAJE_REGISTRADA = 'Evaluación registrada correctamente.'
 
+def cumple_mayoria_aceptacion(articulo):
+    """Indica si al menos dos evaluadores aceptaron la versión original."""
+
+    aceptaciones = Evaluacion.objects.filter(
+        id_version__id_articulo=articulo,
+        id_version__tipo_version='ORIGINAL',
+        decision=DECISION_ACEPTAR,
+    ).count()
+
+    return aceptaciones >= 2
+
+def cumple_mayoria_rechazo(articulo):
+    """Indica si al menos dos evaluadores rechazaron la versión original."""
+
+    rechazos = Evaluacion.objects.filter(
+        id_version__id_articulo=articulo,
+        id_version__tipo_version='ORIGINAL',
+        decision=DECISION_RECHAZAR,
+    ).count()
+
+    return rechazos >= 2
+
 
 class CalificacionDimensionSerializer(serializers.Serializer):
     """Calificación de una dimensión: {"dimension": "Originalidad", "calificacion": 4}."""
@@ -186,12 +208,18 @@ class EvaluacionesArticuloView(APIView):
                 resultado.pop('id_asignacion', None)
             datos.append(resultado)
 
+        conteo_decisiones = {
+            'aceptar': evaluaciones.filter(decision=DECISION_ACEPTAR).count(),
+            'rechazar': evaluaciones.filter(decision=DECISION_RECHAZAR).count(),
+        }
+
         return Response(
             {
                 'articulo': {'id': articulo.pk, 'titulo': articulo.titulo},
                 'plazo_evaluacion_abierto': plazo_evaluacion_abierto(articulo),
                 'total': len(datos),
                 'evaluaciones': datos,
+                'conteo_decisiones': conteo_decisiones,
             }
         )
 
