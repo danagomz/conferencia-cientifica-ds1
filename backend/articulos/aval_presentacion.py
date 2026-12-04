@@ -1,14 +1,14 @@
 """SDGC-241 (HU-019): endpoint para registrar el aval favorable o desfavorable.
 
 /api/articulos/<id>/aval/
-- POST: un evaluador original del artículo registra su aval a la versión corregida, con
+- POST: un evaluador original del artículo (asignado y con su evaluación de la versión original) registra su aval a la versión corregida, con
   comentarios opcionales. `decision_aval` es FAVORABLE o NO_FAVORABLE (también se acepta
   DESFAVORABLE como sinónimo de NO_FAVORABLE).
 - GET: el evaluador consulta el aval que él mismo registró, si ya avaló la versión corregida
   vigente y el estado del plazo de avales. La consulta del resultado por el comité es SDGC-247.
 
 Antes de guardar se valida, en este orden: artículo existente (404), evaluador asignado al
-artículo (403), decisión ACEPTADO registrada por el comité, versión corregida entregada, plazo de
+artículo y con su evaluación de la versión original registrada (403, SDGC-243), decisión ACEPTADO registrada por el comité, versión corregida entregada, plazo de
 avales vigente (SDGC-245) y que el evaluador no haya avalado ya esa versión (400).
 
 La aceptación se comprueba con la decisión registrada y no con el estado del artículo: cuando se
@@ -16,12 +16,12 @@ alcanzan dos avales favorables el estado cambia (SDGC-246) y el tercer evaluador
 igual. Ese cambio de estado lo hace la señal de Aval al guardarse; este endpoint no lo repite.
 """
 from rest_framework import serializers, status
-from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .evaluaciones import asignacion_del_evaluador
+from .evaluadores_originales import validar_evaluador_original
 from .models import Aval, DecisionComite
 from .permisos_detalle import MENSAJE_NO_DISPONIBLE
 from .plazo_aval import plazo_aval, plazo_aval_abierto, validar_plazo_aval
@@ -33,7 +33,6 @@ SINONIMOS = {'DESFAVORABLE': Aval.DECISION_NO_FAVORABLE}
 
 TIPO_VERSION_CORREGIDA = 'CORREGIDA'
 
-MENSAJE_NO_ES_EVALUADOR = 'Solo los evaluadores originales de este artículo pueden dar su aval.'
 MENSAJE_SIN_VERSION_CORREGIDA = 'El artículo aún no tiene una versión corregida para avalar.'
 MENSAJE_YA_AVALADA = 'Ya registraste tu aval de esta versión corregida.'
 MENSAJE_AVAL_REGISTRADO = 'Aval registrado correctamente.'
@@ -119,9 +118,8 @@ class AvalPresentacionView(APIView):
         articulo = consultar_articulos().filter(pk=pk).first()
         if articulo is None:
             raise NotFound(MENSAJE_NO_DISPONIBLE)
-        asignacion = asignacion_del_evaluador(articulo, request.user)
-        if asignacion is None:
-            raise PermissionDenied(MENSAJE_NO_ES_EVALUADOR)
+        # SDGC-243: solo los evaluadores originales del artículo pueden avalar.
+        asignacion = validar_evaluador_original(articulo, request.user)
         return articulo, asignacion
 
     def get(self, request, pk):

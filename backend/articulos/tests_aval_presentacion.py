@@ -6,13 +6,10 @@ from rest_framework.test import APITestCase
 from conferencias.models import LineaTematica, Plazo
 from conferencias.tests_lineas import crear_conferencia, usuario_con_rol
 
-from .aval_presentacion import (
-    MENSAJE_NO_ES_EVALUADOR,
-    MENSAJE_SIN_VERSION_CORREGIDA,
-    MENSAJE_YA_AVALADA,
-)
+from .aval_presentacion import MENSAJE_SIN_VERSION_CORREGIDA, MENSAJE_YA_AVALADA
+from .evaluadores_originales import MENSAJE_NO_ES_EVALUADOR, MENSAJE_SIN_EVALUACION_ORIGINAL
 from .estado_aval import ESTADO_CON_AVAL_PRESENTACION
-from .models import AsignacionEvaluador, Aval, DecisionComite
+from .models import AsignacionEvaluador, Aval, DecisionComite, Evaluacion
 from .plazo_aval import MENSAJE_NO_INICIADO, MENSAJE_SIN_PLAZO, MENSAJE_VENCIDO
 from .tests_consulta import crear_articulo
 from .tests_evaluaciones import crear_version
@@ -40,10 +37,16 @@ class AvalPresentacionTests(APITestCase):
         for i in range(3):
             evaluador = usuario_con_rol(f'eva{i}@x.co', 'COMITE')
             self.evaluadores.append(evaluador)
-            self.asignaciones.append(AsignacionEvaluador.objects.create(
+            asignacion = AsignacionEvaluador.objects.create(
                 id_articulo=self.articulo, id_evaluador=evaluador, id_usuario_asigna=self.admin,
                 estado_asignacion=AsignacionEvaluador.ESTADO_ACEPTADA,
-            ))
+            )
+            self.asignaciones.append(asignacion)
+            # Los tres evaluadores originales registraron su evaluación de la versión original.
+            Evaluacion.objects.create(
+                id_asignacion=asignacion, id_version=self.v1, comentarios='c',
+                decision='ACEPTAR', estado_evaluacion='REGISTRADA', tipo_evaluacion='INDIVIDUAL',
+            )
         self.v2 = crear_version(self.articulo, self.autor, numero=2)
         self.plazo = Plazo.objects.create(
             id_conferencia=self.conf, tipo_plazo=Plazo.AVALES,
@@ -125,6 +128,19 @@ class AvalPresentacionTests(APITestCase):
         respuesta = self.avalar()
         self.assertEqual(respuesta.status_code, 403)
         self.assertEqual(respuesta.data['detail'], MENSAJE_NO_ES_EVALUADOR)
+        self.assertEqual(Aval.objects.count(), 0)
+
+    def test_rechaza_a_un_evaluador_asignado_que_no_evaluo_la_version_original(self):
+        sin_evaluar = usuario_con_rol('pendiente@x.co', 'COMITE')
+        AsignacionEvaluador.objects.create(
+            id_articulo=self.articulo, id_evaluador=sin_evaluar, id_usuario_asigna=self.admin,
+            estado_asignacion=AsignacionEvaluador.ESTADO_ACEPTADA,
+        )
+        self.client.force_authenticate(sin_evaluar)
+        respuesta = self.avalar()
+        self.assertEqual(respuesta.status_code, 403)
+        self.assertEqual(respuesta.data['detail'], MENSAJE_SIN_EVALUACION_ORIGINAL)
+        self.assertEqual(self.client.get(self.url).status_code, 403)
         self.assertEqual(Aval.objects.count(), 0)
 
     def test_rechaza_al_autor_y_al_administrador(self):
