@@ -78,6 +78,7 @@ class Plazo(models.Model):
     POSTULACION = 'POSTULACION'
     EVALUACION = 'EVALUACION'
     VERSIONES_CORREGIDAS = 'VERSIONES_CORREGIDAS'
+    AVALES = 'AVALES'
     PRESENTACION = 'PRESENTACION'
     DOCUMENTOS_FINALES = 'DOCUMENTOS_FINALES'
 
@@ -86,6 +87,7 @@ class Plazo(models.Model):
         (POSTULACION, 'Postulación de artículos'),
         (EVALUACION, 'Evaluación'),
         (VERSIONES_CORREGIDAS, 'Entrega de versiones corregidas'),
+        (AVALES, 'Registro de avales para presentación'),
         (PRESENTACION, 'Presentación'),
         (DOCUMENTOS_FINALES, 'Entrega de documentos finales para publicación'),
     ]
