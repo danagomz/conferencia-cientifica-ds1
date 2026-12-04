@@ -89,3 +89,16 @@ class StorageArticuloTests(SimpleTestCase):
             'articulos/15/versiones/2/corregido.pdf',
             300,
         )
+
+class UrlFirmadaPdfTests(SimpleTestCase):
+
+    @patch('articulos.storage.obtener_bucket')
+    def test_pide_una_url_temporal_para_la_ruta(self, obtener_bucket_mock):
+        from .storage import url_firmada_pdf
+
+        bucket = MagicMock()
+        bucket.create_signed_url.return_value = {'signedURL': 'https://x.test/firmada'}
+        obtener_bucket_mock.return_value = bucket
+
+        self.assertEqual(url_firmada_pdf('articulos/1/a.pdf', 120), 'https://x.test/firmada')
+        bucket.create_signed_url.assert_called_once_with('articulos/1/a.pdf', 120)

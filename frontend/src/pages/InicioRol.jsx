@@ -58,7 +58,21 @@ export function InicioRol({ rol }) {
     },
   ];
 
-  const opciones = rol === "AUTOR" ? opcionesAutor : opcionesAdministracion;
+  // SDGC-212 solo el comité evalúa artículos --> el administrador no
+  const opcionesComite = [
+    {
+      texto: "Mis evaluaciones",
+      ruta: "/comite/evaluaciones",
+    },
+    ...opcionesAdministracion,
+  ];
+
+  const opciones =
+    rol === "AUTOR"
+      ? opcionesAutor
+      : rol === "COMITE"
+        ? opcionesComite
+        : opcionesAdministracion;
 
   const tarjetasDashboard =
     rol === "AUTOR"
