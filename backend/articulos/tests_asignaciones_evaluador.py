@@ -1,15 +1,12 @@
 from datetime import timedelta
-from unittest.mock import patch
 
 from django.utils import timezone
 from rest_framework.test import APITestCase
-from storage3.utils import StorageException
 
 from conferencias.models import LineaTematica, Plazo
 from conferencias.tests_lineas import crear_conferencia, usuario_con_rol
 
-from .asignaciones_evaluador import MENSAJE_ESTADO_INVALIDO, MENSAJE_PDF_NO_DISPONIBLE
-from .evaluaciones import MENSAJE_NO_ASIGNADO
+from .asignaciones_evaluador import MENSAJE_ESTADO_INVALIDO
 from .models import AsignacionEvaluador, Evaluacion
 from .tests_consulta import crear_articulo
 from .tests_evaluaciones import crear_version
@@ -122,72 +119,3 @@ class MisAsignacionesTests(APITestCase):
     def test_exige_sesion_iniciada(self):
         self.client.force_authenticate(None)
         self.assertEqual(self.client.get(self.URL).status_code, 401)
-
-
-class PdfVersionEvaluadorTests(APITestCase):
-    """SDGC-212: acceso autorizado al PDF de una versión."""
-
-    def setUp(self):
-        self.conf = crear_conferencia()
-        linea = LineaTematica.objects.create(id_conferencia=self.conf, nombre='IA')
-        self.autor = usuario_con_rol('autor@x.co', 'AUTOR')
-        self.admin = usuario_con_rol('admin@x.co', 'ADMIN')
-        self.eva = usuario_con_rol('eva@x.co', 'COMITE')
-        self.ajeno = usuario_con_rol('ajeno@x.co', 'COMITE')
-        self.articulo = crear_articulo(self.conf, linea, self.autor)
-        self.version = crear_version(self.articulo, self.autor)
-        AsignacionEvaluador.objects.create(
-            id_articulo=self.articulo, id_evaluador=self.eva, id_usuario_asigna=self.admin,
-        )
-        self.url = f'/api/articulos/{self.articulo.pk}/versiones/{self.version.pk}/pdf/'
-        self.client.force_authenticate(self.eva)
-
-    @patch('articulos.asignaciones_evaluador.url_firmada_pdf')
-    def test_evaluador_asignado_recibe_una_url_temporal(self, firmar):
-        firmar.return_value = 'https://storage.test/firmada?token=abc'
-        respuesta = self.client.get(self.url)
-        self.assertEqual(respuesta.status_code, 200)
-        cuerpo = respuesta.json()
-        self.assertEqual(cuerpo['url'], 'https://storage.test/firmada?token=abc')
-        self.assertEqual(cuerpo['nombre_archivo'], self.version.nombre_archivo)
-        self.assertEqual(cuerpo['expira_en_segundos'], 300)
-        firmar.assert_called_once_with(self.version.archivo_pdf_path, 300)
-        self.assertNotIn(self.version.archivo_pdf_path, str(cuerpo))
-
-    @patch('articulos.asignaciones_evaluador.url_firmada_pdf')
-    def test_quien_no_esta_asignado_no_recibe_la_url(self, firmar):
-        for usuario in (self.ajeno, self.autor, self.admin):
-            self.client.force_authenticate(usuario)
-            respuesta = self.client.get(self.url)
-            self.assertEqual(respuesta.status_code, 403)
-            self.assertEqual(respuesta.json()['detail'], MENSAJE_NO_ASIGNADO)
-        firmar.assert_not_called()
-
-    @patch('articulos.asignaciones_evaluador.url_firmada_pdf')
-    def test_version_de_otro_articulo_o_inexistente_responde_404(self, firmar):
-        linea = LineaTematica.objects.get(nombre='IA')
-        otro = crear_articulo(self.conf, linea, self.autor, titulo='Otro')
-        ajena = crear_version(otro, self.autor)
-        for id_version in (ajena.pk, 99999):
-            url = f'/api/articulos/{self.articulo.pk}/versiones/{id_version}/pdf/'
-            self.assertEqual(self.client.get(url).status_code, 404)
-        firmar.assert_not_called()
-
-    def test_articulo_inexistente_o_deshabilitado_responde_404(self):
-        self.assertEqual(
-            self.client.get(f'/api/articulos/99999/versiones/{self.version.pk}/pdf/').status_code, 404
-        )
-        self.articulo.habilitado = False
-        self.articulo.save()
-        self.assertEqual(self.client.get(self.url).status_code, 404)
-
-    @patch('articulos.asignaciones_evaluador.url_firmada_pdf')
-    def test_si_el_almacenamiento_falla_responde_503(self, firmar):
-        firmar.side_effect = StorageException('falla')
-        respuesta = self.client.get(self.url)
-        self.assertEqual(respuesta.status_code, 503)
-        self.assertEqual(respuesta.json()['detail'], MENSAJE_PDF_NO_DISPONIBLE)
-
-    def test_exige_sesion_iniciada(self):
-        self.client.force_authenticate(None)
-        self.assertEqual(self.client.get(self.url).status_code, 401)

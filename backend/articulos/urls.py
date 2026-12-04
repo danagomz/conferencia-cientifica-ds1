@@ -10,10 +10,12 @@ from .views import (
     AsignarEvaluadoresView,
 )
 from .seleccion_evaluadores import CandidatosEvaluadoresView
-from .asignaciones_evaluador import MisAsignacionesView, PdfVersionEvaluadorView
+from .asignaciones_evaluador import MisAsignacionesView
 from .decision_comite import DecisionComiteView, DecisionParaAutorView, NotificacionesDecisionView
-from .ejecucion_recordatorios import EjecutarRecordatoriosView
+from .aval_presentacion import AvalPresentacionView
 from .evaluaciones import AceptarEvaluacionView, EvaluacionesArticuloView
+from .descarga_pdf_version import DescargarPdfVersionView
+from .ejecucion_recordatorios import EjecutarRecordatoriosView
 
 urlpatterns = [
     path('articulos/contexto/', ArticuloContextoView.as_view(), name='articulo-contexto'),
@@ -48,11 +50,6 @@ urlpatterns = [
     ),
     path('evaluador/asignaciones/', MisAsignacionesView.as_view(), name='evaluador-asignaciones'),
     path(
-        'articulos/<int:pk>/versiones/<int:id_version>/pdf/',
-        PdfVersionEvaluadorView.as_view(),
-        name='articulo-version-pdf',
-    ),
-    path(
         'articulos/<int:pk>/decision-comite/',
         DecisionComiteView.as_view(),
         name='articulo-decision-comite',
@@ -66,6 +63,17 @@ urlpatterns = [
         'articulos/<int:pk>/decision/',
         DecisionParaAutorView.as_view(),
         name='articulo-decision-autor',
+    ),
+
+    path(
+        'articulos/<int:pk>/versiones/<int:id_version>/pdf/',
+        DescargarPdfVersionView.as_view(),
+        name='articulo-version-pdf',
+    ),
+    path(
+        'articulos/<int:pk>/aval/',
+        AvalPresentacionView.as_view(),
+        name='articulo-aval-presentacion',
     ),
     path(
         'recordatorios/ejecutar/',

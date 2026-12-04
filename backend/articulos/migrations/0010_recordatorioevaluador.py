@@ -8,7 +8,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("articulos", "0008_notificaciondecision"),
+        ("articulos", "0009_aval"),
     ]
 
     operations = [
