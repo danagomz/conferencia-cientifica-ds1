@@ -15,6 +15,7 @@ from .decision_comite import DecisionComiteView, DecisionParaAutorView, Notifica
 from .aval_presentacion import AvalPresentacionView
 from .evaluaciones import AceptarEvaluacionView, EvaluacionesArticuloView
 from .descarga_pdf_version import DescargarPdfVersionView
+from .ejecucion_recordatorios import EjecutarRecordatoriosView
 
 urlpatterns = [
     path('articulos/contexto/', ArticuloContextoView.as_view(), name='articulo-contexto'),
@@ -73,5 +74,10 @@ urlpatterns = [
         'articulos/<int:pk>/aval/',
         AvalPresentacionView.as_view(),
         name='articulo-aval-presentacion',
+    ),
+    path(
+        'recordatorios/ejecutar/',
+        EjecutarRecordatoriosView.as_view(),
+        name='recordatorios-ejecutar',
     ),
 ]

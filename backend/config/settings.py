@@ -172,6 +172,20 @@ SUPABASE_URL = config('SUPABASE_URL', default='')
 SUPABASE_SECRET_KEY = config('SUPABASE_SECRET_KEY', default='')
 SUPABASE_BUCKET = config('SUPABASE_BUCKET', default='articulos-pdf')
 
+# SDGC-279 (HU-033): clave con la que un programador externo (cron) ejecuta los recordatorios a
+# evaluadores por /api/recordatorios/ejecutar/. Si está vacía, el endpoint queda deshabilitado.
+RECORDATORIOS_TOKEN = config('RECORDATORIOS_TOKEN', default='')
+
+# SDGC-383 (HU-033): política de envío de los recordatorios a evaluadores.
+# Se recuerda cuando faltan RECORDATORIO_ANTICIPACION_DIAS días o menos para el cierre de la
+# evaluación, no se repite antes de RECORDATORIO_INTERVALO_HORAS horas y se envían como máximo
+# RECORDATORIO_MAXIMO_POR_EVALUACION recordatorios por fecha límite. Con los valores por defecto
+# cada evaluación pendiente recibe como máximo dos recordatorios (48 h y 24 h antes).
+# Detalle en docs/politica-recordatorios-evaluadores.md.
+RECORDATORIO_ANTICIPACION_DIAS = config('RECORDATORIO_ANTICIPACION_DIAS', default=2, cast=int)
+RECORDATORIO_INTERVALO_HORAS = config('RECORDATORIO_INTERVALO_HORAS', default=24, cast=int)
+RECORDATORIO_MAXIMO_POR_EVALUACION = config('RECORDATORIO_MAXIMO_POR_EVALUACION', default=2, cast=int)
+
 # CORS: orígenes (frontend) autorizados a llamar a la API desde el navegador.
 # Lista separada por comas, p. ej. CORS_ALLOWED_ORIGINS=https://mi-app.vercel.app
 # En desarrollo local no hace falta: Vite reenvía /api a Django.
