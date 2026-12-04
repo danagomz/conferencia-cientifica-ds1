@@ -12,6 +12,7 @@ from .views import (
 from .seleccion_evaluadores import CandidatosEvaluadoresView
 from .asignaciones_evaluador import MisAsignacionesView
 from .decision_comite import DecisionComiteView, DecisionParaAutorView, NotificacionesDecisionView
+from .aval_presentacion import AvalPresentacionView
 from .evaluaciones import AceptarEvaluacionView, EvaluacionesArticuloView
 from .descarga_pdf_version import DescargarPdfVersionView
 
@@ -68,6 +69,9 @@ urlpatterns = [
         DescargarPdfVersionView.as_view(),
         name='articulo-version-pdf',
     ),
-
-
+    path(
+        'articulos/<int:pk>/aval/',
+        AvalPresentacionView.as_view(),
+        name='articulo-aval-presentacion',
+    ),
 ]

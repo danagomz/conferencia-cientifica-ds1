@@ -55,11 +55,18 @@ class PlazosTests(APITestCase):
         self.client.force_authenticate(self.comite)
         self.assertEqual(self.crear('POSTULACION', 0, 30).status_code, 201)
 
-    def test_se_configuran_las_cinco_etapas_en_orden(self):
-        for tipo, i, f in [('POSTULACION', 0, 30), ('EVALUACION', 31, 60), ('VERSIONES_CORREGIDAS', 61, 80),
-                           ('PRESENTACION', 90, 92), ('DOCUMENTOS_FINALES', 93, 120)]:
+    def test_se_configuran_las_seis_etapas_en_orden(self):
+        for tipo, i, f in [
+            ('POSTULACION', 0, 30),
+            ('EVALUACION', 31, 60),
+            ('VERSIONES_CORREGIDAS', 61, 80),
+            ('AVALES', 81, 89),
+            ('PRESENTACION', 90, 92),
+            ('DOCUMENTOS_FINALES', 93, 120),
+        ]:
             self.assertEqual(self.crear(tipo, i, f).status_code, 201, tipo)
-        self.assertEqual(Plazo.objects.filter(id_conferencia=self.conf).count(), 5)
+
+        self.assertEqual(Plazo.objects.filter(id_conferencia=self.conf).count(), 6)
 
     def test_listado_sale_en_orden_cronologico_de_etapas(self):
         self.crear('EVALUACION', 31, 60)

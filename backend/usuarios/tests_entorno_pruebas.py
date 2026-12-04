@@ -44,9 +44,9 @@ class PrepararEntornoDePruebasTests(TestCase):
         self.assertEqual(User.objects.count(), 5)
         self.assertEqual(Conferencia.objects.count(), 2)
         self.assertEqual(LineaTematica.objects.count(), 8)
-        self.assertEqual(Plazo.objects.count(), 6)
+        self.assertEqual(Plazo.objects.count(), 7)
 
-    def test_conferencia_qa_tiene_las_cinco_etapas_en_orden_y_tres_lineas(self):
+    def test_conferencia_qa_tiene_las_seis_etapas_en_orden_y_tres_lineas(self):
         preparar()
         qa = Conferencia.objects.get(nombre='Conferencia de Pruebas QA')
         self.assertEqual(LineaTematica.objects.filter(id_conferencia=qa).count(), 3)

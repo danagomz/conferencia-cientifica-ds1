@@ -100,7 +100,7 @@ class Command(BaseCommand):
             defaults={'fecha_inicio': ahora - timedelta(days=5), 'fecha_fin': ahora + timedelta(days=60)},
         )
 
-        # Conferencia QA: las 5 etapas con fechas, en orden cronológico
+        # Conferencia QA: las 6 etapas con fechas, en orden cronológico
         qa, _ = Conferencia.objects.get_or_create(
             nombre='Conferencia de Pruebas QA', edicion='2027',
             defaults={
@@ -116,8 +116,9 @@ class Command(BaseCommand):
             (Plazo.POSTULACION, -5, 30),
             (Plazo.EVALUACION, 31, 50),
             (Plazo.VERSIONES_CORREGIDAS, 51, 65),
-            (Plazo.PRESENTACION, 66, 75),
-            (Plazo.DOCUMENTOS_FINALES, 76, 90),
+            (Plazo.AVALES, 66, 75),
+            (Plazo.PRESENTACION, 76, 85),
+            (Plazo.DOCUMENTOS_FINALES, 86, 95),
         ]
         for etapa, desde, hasta in etapas:
             Plazo.objects.get_or_create(
