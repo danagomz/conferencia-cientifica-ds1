@@ -43,7 +43,7 @@ INSTALLED_APPS = [
     'corsheaders',
     'usuarios',
     'conferencias',
-    'articulos',
+    'articulos.apps.ArticulosConfig',
 ]
 
 MIDDLEWARE = [
