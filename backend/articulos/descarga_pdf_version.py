@@ -61,7 +61,8 @@ class DescargarPdfVersionView(APIView):
                 version.archivo_pdf_path,
                 URL_FIRMADA_EXPIRACION_SEGUNDOS,
             )
-        except StorageException:
+        except (StorageException, RuntimeError):
+            # RuntimeError: Supabase sin configurar en el servidor (variables de entorno).
             return Response(
                 {'mensaje': MENSAJE_ERROR_PDF},
                 status=status.HTTP_502_BAD_GATEWAY,
