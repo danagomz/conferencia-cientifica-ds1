@@ -266,6 +266,73 @@ class Evaluacion(models.Model):
         return f'Evaluación {self.id_evaluacion}'
 
 
+class Aval(models.Model):
+    """Aval emitido sobre una versión de un artículo."""
+
+    TIPO_PRESENTACION = 'PRESENTACION'
+    TIPO_PUBLICACION = 'PUBLICACION'
+
+    TIPOS_AVAL = (
+        (TIPO_PRESENTACION, 'Presentación'),
+        (TIPO_PUBLICACION, 'Publicación'),
+    )
+
+    DECISION_FAVORABLE = 'FAVORABLE'
+    DECISION_NO_FAVORABLE = 'NO_FAVORABLE'
+
+    DECISIONES_AVAL = (
+        (DECISION_FAVORABLE, 'Favorable'),
+        (DECISION_NO_FAVORABLE, 'No favorable'),
+    )
+
+    id_aval = models.AutoField(primary_key=True)
+
+    id_version = models.ForeignKey(
+        VersionArticulo,
+        on_delete=models.PROTECT,
+        db_column='id_version',
+        related_name='avales'
+    )
+
+    id_usuario_emite = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        db_column='id_usuario_emite',
+        related_name='avales_emitidos'
+    )
+
+    id_asignacion = models.ForeignKey(
+        AsignacionEvaluador,
+        on_delete=models.PROTECT,
+        db_column='id_asignacion',
+        related_name='avales',
+        null=True,
+        blank=True
+    )
+
+    tipo_aval = models.CharField(
+        max_length=30,
+        choices=TIPOS_AVAL
+    )
+
+    decision_aval = models.CharField(
+        max_length=30,
+        choices=DECISIONES_AVAL
+    )
+
+    comentarios = models.TextField()
+    fecha_aval = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = 'aval'
+        verbose_name = 'Aval'
+        verbose_name_plural = 'Avales'
+
+    def __str__(self):
+        return f'Aval {self.id_aval} - {self.decision_aval}'
+
+
+
 class DecisionComite(models.Model):
     """Decisión final del comité sobre un artículo y sus fundamentos (HU-017, SDGC-221)."""
 
