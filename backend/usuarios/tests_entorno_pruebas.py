@@ -19,7 +19,7 @@ class PrepararEntornoDePruebasTests(TestCase):
     def test_crea_usuarios_con_su_rol(self):
         preparar()
         for correo, rol in (('admin@pruebas.co', 'ADMIN'), ('comite@pruebas.co', 'COMITE'),
-                            ('autor@pruebas.co', 'AUTOR')):
+                            ('comite2@pruebas.co', 'COMITE'), ('autor@pruebas.co', 'AUTOR')):
             usuario = User.objects.get(username=correo)
             self.assertEqual(nombres_de_roles(usuario), {rol})
             self.assertTrue(usuario.check_password('Prueba#12345'))
@@ -41,7 +41,7 @@ class PrepararEntornoDePruebasTests(TestCase):
     def test_se_puede_ejecutar_varias_veces_sin_duplicar(self):
         preparar()
         preparar()
-        self.assertEqual(User.objects.count(), 4)
+        self.assertEqual(User.objects.count(), 5)
         self.assertEqual(Conferencia.objects.count(), 2)
         self.assertEqual(LineaTematica.objects.count(), 8)
         self.assertEqual(Plazo.objects.count(), 6)
@@ -92,5 +92,6 @@ class ExperienciaDelComiteDePruebasTests(TestCase):
         from articulos.models import EvaluadorLinea
         preparar()
         preparar()
-        comite = User.objects.get(username='comite@pruebas.co')
-        self.assertEqual(EvaluadorLinea.objects.filter(id_usuario=comite).count(), 2)
+        for correo in ('comite@pruebas.co', 'comite2@pruebas.co'):
+            comite = User.objects.get(username=correo)
+            self.assertEqual(EvaluadorLinea.objects.filter(id_usuario=comite).count(), 2)
