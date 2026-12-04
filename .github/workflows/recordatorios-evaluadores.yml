@@ -1,0 +1,29 @@
+# SDGC-279 (HU-033): ejecuta cada hora el envío de recordatorios a evaluadores.
+# No repite recordatorios: el backend respeta el intervalo definido entre envíos.
+#
+# Secrets del repositorio (Settings > Secrets and variables > Actions):
+#   BACKEND_URL           URL base del backend, sin barra final (ej. https://mi-backend.onrender.com)
+#   RECORDATORIOS_TOKEN   la misma clave que la variable RECORDATORIOS_TOKEN del backend en Render
+#
+# Los workflows programados solo corren desde la rama por defecto del repositorio.
+name: Recordatorios a evaluadores
+
+on:
+  schedule:
+    - cron: '0 * * * *'
+  workflow_dispatch:
+
+jobs:
+  recordar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ejecutar recordatorios
+        env:
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+          RECORDATORIOS_TOKEN: ${{ secrets.RECORDATORIOS_TOKEN }}
+        run: |
+          curl --fail-with-body --silent --show-error \
+            --max-time 120 --retry 3 --retry-delay 20 --retry-all-errors \
+            -X POST \
+            -H "X-Recordatorios-Token: ${RECORDATORIOS_TOKEN}" \
+            "${BACKEND_URL}/api/recordatorios/ejecutar/"

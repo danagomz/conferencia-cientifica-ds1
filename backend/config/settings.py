@@ -172,6 +172,10 @@ SUPABASE_URL = config('SUPABASE_URL', default='')
 SUPABASE_SECRET_KEY = config('SUPABASE_SECRET_KEY', default='')
 SUPABASE_BUCKET = config('SUPABASE_BUCKET', default='articulos-pdf')
 
+# SDGC-279 (HU-033): clave con la que un programador externo (cron) ejecuta los recordatorios a
+# evaluadores por /api/recordatorios/ejecutar/. Si está vacía, el endpoint queda deshabilitado.
+RECORDATORIOS_TOKEN = config('RECORDATORIOS_TOKEN', default='')
+
 # CORS: orígenes (frontend) autorizados a llamar a la API desde el navegador.
 # Lista separada por comas, p. ej. CORS_ALLOWED_ORIGINS=https://mi-app.vercel.app
 # En desarrollo local no hace falta: Vite reenvía /api a Django.

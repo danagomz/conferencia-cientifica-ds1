@@ -12,6 +12,7 @@ from .views import (
 from .seleccion_evaluadores import CandidatosEvaluadoresView
 from .asignaciones_evaluador import MisAsignacionesView, PdfVersionEvaluadorView
 from .decision_comite import DecisionComiteView, DecisionParaAutorView, NotificacionesDecisionView
+from .ejecucion_recordatorios import EjecutarRecordatoriosView
 from .evaluaciones import AceptarEvaluacionView, EvaluacionesArticuloView
 
 urlpatterns = [
@@ -65,5 +66,10 @@ urlpatterns = [
         'articulos/<int:pk>/decision/',
         DecisionParaAutorView.as_view(),
         name='articulo-decision-autor',
+    ),
+    path(
+        'recordatorios/ejecutar/',
+        EjecutarRecordatoriosView.as_view(),
+        name='recordatorios-ejecutar',
     ),
 ]
