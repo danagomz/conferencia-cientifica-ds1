@@ -195,6 +195,10 @@ Scripts disponibles: `npm run dev`, `npm run build`, `npm run lint`, `npm run pr
 | `BREVO_API_KEY` | Clave de la API de Brevo para enviar el PIN de recuperación |
 | `DEFAULT_FROM_EMAIL` | Remitente de los correos |
 | `EMAIL_TIMEOUT` | Tiempo máximo de espera del envío, en segundos (por defecto `10`) |
+| `RECORDATORIOS_TOKEN` | Clave con la que GitHub Actions ejecuta los recordatorios a evaluadores. Vacía = endpoint deshabilitado |
+| `RECORDATORIO_ANTICIPACION_DIAS` | Días antes del cierre de la evaluación desde los que se recuerda (por defecto `2`) |
+| `RECORDATORIO_INTERVALO_HORAS` | Horas mínimas entre dos recordatorios a la misma asignación (por defecto `24`) |
+| `RECORDATORIO_MAXIMO_POR_EVALUACION` | Recordatorios máximos por asignación y fecha límite (por defecto `2`) |
 
 Nunca subas el archivo `.env` al repositorio. Ya está excluido por `.gitignore`.
 
@@ -266,4 +270,5 @@ Un usuario puede tener varios roles y elige con cuál ingresar.
 
 - `frontend/README.md`: estructura del frontend y detalles de los módulos de registro y recuperación de contraseña.
 - `docs/`: diagramas BPMN de los procesos de negocio y demás documentación técnica.
+- `docs/politica-recordatorios-evaluadores.md`: política de envío de los recordatorios a evaluadores (HU-033) y su configuración con Brevo y GitHub Actions.
 - Informe 2 del proyecto (24 de noviembre de 2026).
