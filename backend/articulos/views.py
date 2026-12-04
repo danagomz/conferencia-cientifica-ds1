@@ -31,6 +31,8 @@ from usuarios.permissions import EsAdminOComite
 from .storage import subir_pdf_articulo
 from .validacion_pdf import validar_archivo_pdf
 from storage3.utils import StorageException
+from .plazo_version_corregida import validar_plazo_version_corregida
+from .version_corregida import validar_articulo_aceptado
 
 MENSAJE_SIN_RESULTADOS = 'No se encontraron artículos que coincidan con la consulta.'
 
@@ -232,6 +234,9 @@ class ArticuloVersionCrearView(APIView):
             ArticuloCrearSerializer._validar_plazo_postulacion(
                 articulo.id_conferencia
             )
+        else:
+            validar_articulo_aceptado(articulo)
+            validar_plazo_version_corregida(articulo)
 
         try:
             ruta = subir_pdf_articulo(

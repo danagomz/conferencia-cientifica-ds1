@@ -12,6 +12,7 @@ from conferencias.tests_lineas import crear_conferencia, usuario_con_rol
 from .models import (
     AsignacionEvaluador,
     AutorArticulo,
+    DecisionComite,
     Evaluacion,
     VersionArticulo,
 )
@@ -23,12 +24,20 @@ class CargarVersionArticuloTests(APITestCase):
     def setUp(self):
         self.conf = crear_conferencia()
         ahora = timezone.now()
+
         self.plazo_postulacion = Plazo.objects.create(
             id_conferencia=self.conf,
             tipo_plazo=Plazo.POSTULACION,
             fecha_inicio=ahora - timedelta(days=1),
             fecha_fin=ahora + timedelta(days=5),
         )
+        self.plazo_versiones = Plazo.objects.create(
+            id_conferencia=self.conf,
+            tipo_plazo=Plazo.VERSIONES_CORREGIDAS,
+            fecha_inicio=ahora - timedelta(days=1),
+            fecha_fin=ahora + timedelta(days=5),
+        )
+
         self.linea = LineaTematica.objects.create(
             id_conferencia=self.conf,
             nombre='Inteligencia artificial',
@@ -37,6 +46,7 @@ class CargarVersionArticuloTests(APITestCase):
         self.autor = usuario_con_rol('responsable@x.co', 'AUTOR')
         self.otro_autor = usuario_con_rol('coautor@x.co', 'AUTOR')
         self.usuario_ajeno = usuario_con_rol('ajeno@x.co', 'AUTOR')
+        self.evaluador = usuario_con_rol('evaluador@x.co', 'COMITE')
 
         self.articulo = crear_articulo(
             self.conf, self.linea, self.autor
@@ -62,6 +72,19 @@ class CargarVersionArticuloTests(APITestCase):
             nombre,
             b'%PDF-1.4 contenido de prueba',
             content_type='application/pdf',
+        )
+
+    def registrar_decision_aceptada(self):
+        self.articulo.estado_articulo = DecisionComite.DECISION_ACEPTADO
+        self.articulo.save(update_fields=['estado_articulo'])
+
+        DecisionComite.objects.create(
+            id_articulo=self.articulo,
+            id_usuario_decide=self.evaluador,
+            decision=DecisionComite.DECISION_ACEPTADO,
+            fundamentos='El artículo cumple los criterios de aceptación.',
+            total_aceptaciones=1,
+            total_rechazos=0,
         )
 
     @patch(
@@ -98,21 +121,16 @@ class CargarVersionArticuloTests(APITestCase):
     def test_nueva_version_conserva_las_versiones_anteriores(self, subir):
         self.client.force_authenticate(self.autor)
 
-        # 1. Cargar la versión original.
         primera_respuesta = self.client.post(
             self.url,
             {'archivo': self.archivo_pdf('articulo.pdf')},
             format='multipart',
         )
-
         self.assertEqual(primera_respuesta.status_code, 201)
-
-        # 2. Crear la asignación y evaluación de la versión original.
-        evaluador = usuario_con_rol('evaluador@x.co', 'COMITE')
 
         asignacion = AsignacionEvaluador.objects.create(
             id_articulo=self.articulo,
-            id_evaluador=evaluador,
+            id_evaluador=self.evaluador,
             id_usuario_asigna=self.autor,
             estado_asignacion=AsignacionEvaluador.ESTADO_ACEPTADA,
         )
@@ -132,7 +150,8 @@ class CargarVersionArticuloTests(APITestCase):
             tipo_evaluacion='INDIVIDUAL',
         )
 
-        # 3. Cargar la versión corregida.
+        self.registrar_decision_aceptada()
+
         segunda_respuesta = self.client.post(
             self.url,
             {'archivo': self.archivo_pdf('articulo_corregido.pdf')},
@@ -141,7 +160,6 @@ class CargarVersionArticuloTests(APITestCase):
 
         self.assertEqual(segunda_respuesta.status_code, 201)
 
-        # 4. Verificar que se conservan las dos versiones.
         versiones = VersionArticulo.objects.filter(
             id_articulo=self.articulo
         ).order_by('numero_version')
@@ -180,7 +198,6 @@ class CargarVersionArticuloTests(APITestCase):
             self.articulo.id_articulo,
         )
 
-        # 5. Verificar que la evaluación sigue asociada a la versión original.
         self.assertEqual(evaluacion.id_version, primera_version)
         self.assertEqual(primera_version.evaluaciones.count(), 1)
         self.assertEqual(segunda_version.evaluaciones.count(), 0)
@@ -191,6 +208,93 @@ class CargarVersionArticuloTests(APITestCase):
 
         subir.assert_called()
         self.assertEqual(subir.call_count, 2)
+
+    @patch(
+        'articulos.views.subir_pdf_articulo',
+        return_value='articulos/1/versiones/1/archivo.pdf',
+    )
+    def test_rechaza_version_corregida_si_articulo_no_esta_aceptado(self, subir):
+        self.client.force_authenticate(self.autor)
+
+        primera_respuesta = self.client.post(
+            self.url,
+            {'archivo': self.archivo_pdf('articulo.pdf')},
+            format='multipart',
+        )
+        self.assertEqual(primera_respuesta.status_code, 201)
+
+        with patch('articulos.views.subir_pdf_articulo') as subir_segunda:
+            segunda_respuesta = self.client.post(
+                self.url,
+                {'archivo': self.archivo_pdf('articulo_corregido.pdf')},
+                format='multipart',
+            )
+
+        self.assertEqual(segunda_respuesta.status_code, 400)
+        self.assertIn('articulo', segunda_respuesta.data)
+        self.assertEqual(VersionArticulo.objects.count(), 1)
+        subir_segunda.assert_not_called()
+
+    @patch(
+        'articulos.views.subir_pdf_articulo',
+        return_value='articulos/1/versiones/1/archivo.pdf',
+    )
+    def test_rechaza_version_corregida_si_no_existe_plazo(self, subir):
+        self.client.force_authenticate(self.autor)
+
+        primera_respuesta = self.client.post(
+            self.url,
+            {'archivo': self.archivo_pdf('articulo.pdf')},
+            format='multipart',
+        )
+        self.assertEqual(primera_respuesta.status_code, 201)
+
+        self.registrar_decision_aceptada()
+        self.plazo_versiones.delete()
+
+        with patch('articulos.views.subir_pdf_articulo') as subir_segunda:
+            segunda_respuesta = self.client.post(
+                self.url,
+                {'archivo': self.archivo_pdf('articulo_corregido.pdf')},
+                format='multipart',
+            )
+
+        self.assertEqual(segunda_respuesta.status_code, 400)
+        self.assertIn('plazo', segunda_respuesta.data)
+        self.assertEqual(VersionArticulo.objects.count(), 1)
+        subir_segunda.assert_not_called()
+
+    @patch(
+        'articulos.views.subir_pdf_articulo',
+        return_value='articulos/1/versiones/1/archivo.pdf',
+    )
+    def test_rechaza_version_corregida_si_plazo_esta_vencido(self, subir):
+        self.client.force_authenticate(self.autor)
+
+        primera_respuesta = self.client.post(
+            self.url,
+            {'archivo': self.archivo_pdf('articulo.pdf')},
+            format='multipart',
+        )
+        self.assertEqual(primera_respuesta.status_code, 201)
+
+        self.registrar_decision_aceptada()
+        self.plazo_versiones.fecha_fin = (
+            timezone.now() - timedelta(days=1)
+        )
+        self.plazo_versiones.save(update_fields=['fecha_fin'])
+
+        with patch('articulos.views.subir_pdf_articulo') as subir_segunda:
+            segunda_respuesta = self.client.post(
+                self.url,
+                {'archivo': self.archivo_pdf('articulo_corregido.pdf')},
+                format='multipart',
+            )
+
+        self.assertEqual(segunda_respuesta.status_code, 400)
+        self.assertIn('plazo', segunda_respuesta.data)
+        self.assertEqual(VersionArticulo.objects.count(), 1)
+        subir_segunda.assert_not_called()
 
     def test_rechaza_primera_version_con_plazo_vencido(self):
         self.plazo_postulacion.fecha_fin = timezone.now() - timedelta(days=1)
