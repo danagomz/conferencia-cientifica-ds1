@@ -12,6 +12,7 @@ from .views import (
 from .seleccion_evaluadores import CandidatosEvaluadoresView
 from .decision_comite import DecisionComiteView, DecisionParaAutorView, NotificacionesDecisionView
 from .evaluaciones import AceptarEvaluacionView, EvaluacionesArticuloView
+from .descarga_pdf_version import DescargarPdfVersionView
 
 urlpatterns = [
     path('articulos/contexto/', ArticuloContextoView.as_view(), name='articulo-contexto'),
@@ -59,4 +60,12 @@ urlpatterns = [
         DecisionParaAutorView.as_view(),
         name='articulo-decision-autor',
     ),
+
+    path(
+        'articulos/<int:pk>/versiones/<int:id_version>/pdf/',
+        DescargarPdfVersionView.as_view(),
+        name='articulo-version-pdf',
+    ),
+
+
 ]
