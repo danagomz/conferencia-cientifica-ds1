@@ -167,3 +167,38 @@ class DescargarPdfVersionTests(APITestCase):
         self.assertEqual(respuesta.status_code, 502)
         self.assertIn('mensaje', respuesta.data)
         crear_url.assert_called_once()
+
+    @patch(
+        'articulos.descarga_pdf_version.crear_url_firmada_pdf',
+        side_effect=RuntimeError('Falta configurar Supabase'),
+    )
+    def test_storage_sin_configurar_devuelve_502_y_no_un_error_del_servidor(self, crear_url):
+        self.client.force_authenticate(self.evaluador)
+
+        respuesta = self.client.get(self.url_corregida)
+
+        self.assertEqual(respuesta.status_code, 502)
+        self.assertIn('mensaje', respuesta.data)
+
+    @patch('articulos.descarga_pdf_version.crear_url_firmada_pdf')
+    def test_articulo_inexistente_o_deshabilitado_responde_404(self, crear_url):
+        self.client.force_authenticate(self.evaluador)
+        version = self.version_corregida
+
+        self.assertEqual(
+            self.client.get(f'/api/articulos/99999/versiones/{version.pk}/pdf/').status_code,
+            404,
+        )
+        self.articulo.habilitado = False
+        self.articulo.save()
+        self.assertEqual(self.client.get(self.url_corregida).status_code, 404)
+        crear_url.assert_not_called()
+
+    @patch('articulos.descarga_pdf_version.crear_url_firmada_pdf')
+    def test_el_autor_no_recibe_la_url_y_exige_sesion_iniciada(self, crear_url):
+        self.client.force_authenticate(self.autor)
+        self.assertEqual(self.client.get(self.url_corregida).status_code, 403)
+
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get(self.url_corregida).status_code, 401)
+        crear_url.assert_not_called()
