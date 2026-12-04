@@ -28,6 +28,7 @@ LINEAS_QA = [
 USUARIOS = [
     ('admin@pruebas.co', 'Admin', 'Pruebas', ADMIN),
     ('comite@pruebas.co', 'Comité', 'Pruebas', COMITE),
+    ('comite2@pruebas.co', 'Comité 2', 'Pruebas', COMITE),
     ('autor@pruebas.co', 'Autor', 'Pruebas', AUTOR),
     ('multirol@pruebas.co', 'Multirol', 'Pruebas', (ADMIN, AUTOR)),
 ]
@@ -85,18 +86,21 @@ class Command(BaseCommand):
             },
         )
         self._lineas(conferencia, LINEAS)
-        # El comité de pruebas tiene experiencia en dos líneas, para probar la selección por tema.
-        comite = User.objects.get(username='comite@pruebas.co')
-        for linea in LineaTematica.objects.filter(
+        # Los comités de pruebas tienen experiencia en dos líneas, para probar la selección por tema.
+        # Ambos comparten líneas para que se puedan asignar juntos al mismo artículo.
+        lineas_comite = LineaTematica.objects.filter(
             id_conferencia=conferencia, nombre__in=[LINEAS[0][0], LINEAS[3][0]]
-        ):
-            EvaluadorLinea.objects.get_or_create(id_usuario=comite, id_linea=linea)
+        )
+        for correo in ('comite@pruebas.co', 'comite2@pruebas.co'):
+            comite = User.objects.get(username=correo)
+            for linea in lineas_comite:
+                EvaluadorLinea.objects.get_or_create(id_usuario=comite, id_linea=linea)
         Plazo.objects.get_or_create(
             id_conferencia=conferencia, tipo_plazo=Plazo.POSTULACION,
             defaults={'fecha_inicio': ahora - timedelta(days=5), 'fecha_fin': ahora + timedelta(days=60)},
         )
 
-        # Conferencia QA: las 5 etapas con fechas, en orden cronológico
+        # Conferencia QA: las 6 etapas con fechas, en orden cronológico
         qa, _ = Conferencia.objects.get_or_create(
             nombre='Conferencia de Pruebas QA', edicion='2027',
             defaults={
@@ -112,8 +116,9 @@ class Command(BaseCommand):
             (Plazo.POSTULACION, -5, 30),
             (Plazo.EVALUACION, 31, 50),
             (Plazo.VERSIONES_CORREGIDAS, 51, 65),
-            (Plazo.PRESENTACION, 66, 75),
-            (Plazo.DOCUMENTOS_FINALES, 76, 90),
+            (Plazo.AVALES, 66, 75),
+            (Plazo.PRESENTACION, 76, 85),
+            (Plazo.DOCUMENTOS_FINALES, 86, 95),
         ]
         for etapa, desde, hasta in etapas:
             Plazo.objects.get_or_create(
