@@ -4,7 +4,11 @@ from unittest.mock import MagicMock, patch
 from django.conf import settings
 from django.test import SimpleTestCase, override_settings
 
-from .storage import obtener_bucket, subir_pdf_articulo
+from .storage import (
+    crear_url_firmada_pdf,
+    obtener_bucket,
+    subir_pdf_articulo,
+)
 
 
 class StorageArticuloTests(SimpleTestCase):
@@ -61,6 +65,30 @@ class StorageArticuloTests(SimpleTestCase):
             {'content-type': 'application/pdf'},
         )
 
+    @patch('articulos.storage.obtener_bucket')
+    def test_crear_url_firmada_pdf_usa_el_path_y_duracion(
+        self,
+        obtener_bucket_mock,
+    ):
+        bucket = MagicMock()
+        obtener_bucket_mock.return_value = bucket
+        bucket.create_signed_url.return_value = {
+            'signedURL': 'https://storage.example/firma-temporal',
+        }
+
+        resultado = crear_url_firmada_pdf(
+            'articulos/15/versiones/2/corregido.pdf',
+            300,
+        )
+
+        self.assertEqual(
+            resultado,
+            'https://storage.example/firma-temporal',
+        )
+        bucket.create_signed_url.assert_called_once_with(
+            'articulos/15/versiones/2/corregido.pdf',
+            300,
+        )
 
 class UrlFirmadaPdfTests(SimpleTestCase):
 
