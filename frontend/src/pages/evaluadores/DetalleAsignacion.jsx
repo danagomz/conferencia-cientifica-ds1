@@ -8,6 +8,8 @@ import {
   abrirPdfEnPestanaNueva,
   aceptarEvaluacion,
   consultarArticuloAsignado,
+  consultarAvalPresentacion,
+  registrarAvalPresentacion,
   listarMisAsignaciones,
 } from "../../evaluaciones/solicitudes";
 import {
@@ -31,6 +33,13 @@ export function DetalleAsignacion() {
   const [intento, establecerIntento] = useState(0);
   const [aceptando, establecerAceptando] = useState(false);
   const [abriendoPdf, establecerAbriendoPdf] = useState(false);
+  // SDGC-236: consulta de la versión corregida y del aval del evaluador.
+  const [consultaAval, establecerConsultaAval] = useState(null);
+  const [cargandoAval, establecerCargandoAval] = useState(false);
+  // SDGC-234: estado del formulario para registrar el aval.
+  const [decisionAval, establecerDecisionAval] = useState("");
+  const [comentariosAval, establecerComentariosAval] = useState("");
+  const [registrandoAval, establecerRegistrandoAval] = useState(false);
 
   const clave = `${idArticulo}|${intento}`;
   const cargando = resultado.clave !== clave;
@@ -86,6 +95,37 @@ export function DetalleAsignacion() {
     };
   }, [clave, idArticulo, sesion.tokenAcceso, sesion.rolActivo]);
 
+  // SDGC-236: obtener la versión corregida y el estado del aval propio.
+  useEffect(() => {
+    let activo = true;
+
+    async function cargarAval() {
+      if (!asignacion || asignacion.estado_asignacion !== ESTADO_ACEPTADA) {
+        establecerConsultaAval(null);
+        return;
+      }
+
+      establecerCargandoAval(true);
+      try {
+        const datos = await consultarAvalPresentacion(
+          sesion.tokenAcceso,
+          sesion.rolActivo,
+          idArticulo,
+        );
+        if (activo) establecerConsultaAval(datos);
+      } catch (errorConsulta) {
+        if (activo) establecerErrorAccion(errorConsulta.message);
+      } finally {
+        if (activo) establecerCargandoAval(false);
+      }
+    }
+
+    cargarAval();
+    return () => {
+      activo = false;
+    };
+  }, [asignacion, idArticulo, sesion.tokenAcceso, sesion.rolActivo, intento]);
+
   function reintentar() {
     establecerErrorAccion("");
     establecerIntento((valor) => valor + 1);
@@ -121,10 +161,63 @@ export function DetalleAsignacion() {
     }
   }
 
+  async function abrirPdfVersionCorregida(idVersion) {
+    establecerAbriendoPdf(true);
+    establecerErrorAccion("");
+    try {
+      await abrirPdfEnPestanaNueva(
+        sesion.tokenAcceso,
+        sesion.rolActivo,
+        idArticulo,
+        idVersion,
+      );
+    } catch (errorPdf) {
+      establecerErrorAccion(errorPdf.message);
+    } finally {
+      establecerAbriendoPdf(false);
+    }
+  }
+
+  // SDGC-234: enviar al backend la decisión y los comentarios del evaluador.
+  async function registrarAval() {
+    if (!decisionAval) return;
+    establecerRegistrandoAval(true);
+    establecerErrorAccion("");
+    try {
+      await registrarAvalPresentacion(
+        sesion.tokenAcceso,
+        sesion.rolActivo,
+        idArticulo,
+        { decision_aval: decisionAval, comentarios: comentariosAval },
+      );
+      const datos = await consultarAvalPresentacion(
+        sesion.tokenAcceso,
+        sesion.rolActivo,
+        idArticulo,
+      );
+      establecerConsultaAval(datos);
+      establecerDecisionAval("");
+      establecerComentariosAval("");
+    } catch (errorRegistro) {
+      establecerErrorAccion(errorRegistro.message);
+    } finally {
+      establecerRegistrandoAval(false);
+    }
+  }
+
   const aceptada = asignacion?.estado_asignacion === ESTADO_ACEPTADA;
   const plazo = asignacion?.plazo_evaluacion ?? null;
   const puedeEvaluar =
     aceptada && !asignacion.ya_evaluo && plazo?.abierto === true;
+  const versionesCorregidas = (articulo?.versiones ?? [])
+    .filter((version) => version.tipo_version === "CORREGIDA")
+    .sort((a, b) => b.numero_version - a.numero_version);
+  const versionCorregida = versionesCorregidas[0] ?? null;
+  const plazoAval = consultaAval?.plazo_aval ?? null;
+  const puedeAvalar =
+    Boolean(versionCorregida) &&
+    plazoAval?.abierto === true &&
+    consultaAval?.ya_avalo === false;
 
   return (
     <div className="min-h-dvh bg-page font-sans text-fg">
@@ -278,6 +371,113 @@ export function DetalleAsignacion() {
                     El plazo de evaluación está cerrado.
                   </p>
                 )}
+            </section>
+
+            {/* SDGC-236: mostrar la versión corregida que debe revisar el evaluador. */}
+            <section className="mt-6 border border-line bg-panel p-5 sm:p-7">
+              <h2 className="font-display text-xl font-bold">
+                Versión corregida
+              </h2>
+              {versionCorregida ? (
+                <dl className="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-[11rem_1fr]">
+                  <dt className={etiqueta}>Versión</dt>
+                  <dd>{textoVersion(versionCorregida)}</dd>
+                  <dt className={etiqueta}>Archivo</dt>
+                  <dd>{versionCorregida.nombre_archivo}</dd>
+                  <dt className={etiqueta}>Fecha de carga</dt>
+                  <dd>{formatearFecha(versionCorregida.fecha_carga)}</dd>
+                  <dt className={etiqueta}>Observaciones</dt>
+                  <dd>{versionCorregida.observaciones || "—"}</dd>
+                </dl>
+              ) : (
+                <p className="mt-3 text-muted">
+                  El artículo aún no tiene una versión corregida disponible.
+                </p>
+              )}
+              {versionCorregida && (
+                <button
+                  type="button"
+                  onClick={() => abrirPdfVersionCorregida(versionCorregida.id)}
+                  disabled={abriendoPdf}
+                  className="btn mt-5 min-h-10 rounded-full border-line bg-panel px-5 font-semibold text-fg disabled:opacity-60"
+                >
+                  {abriendoPdf
+                    ? "Abriendo PDF…"
+                    : "Consultar versión corregida"}
+                </button>
+              )}
+            </section>
+
+            {/* SDGC-234: registrar el aval favorable o no favorable. */}
+            <section className="mt-6 border border-line bg-panel p-5 sm:p-7">
+              <h2 className="font-display text-xl font-bold">
+                Aval para presentación
+              </h2>
+              {cargandoAval ? (
+                <p className="mt-3 text-muted">
+                  Consultando el estado del aval…
+                </p>
+              ) : consultaAval?.ya_avalo ? (
+                <p className="mt-3 text-muted">
+                  Ya registraste tu aval para esta versión corregida.
+                </p>
+              ) : puedeAvalar ? (
+                <div className="mt-4 space-y-4">
+                  <p className="text-sm text-muted">
+                    Plazo de avales: {formatearFecha(plazoAval.fecha_inicio)} –{" "}
+                    {formatearFecha(plazoAval.fecha_fin)}
+                  </p>
+                  <label
+                    className="block text-sm font-semibold"
+                    htmlFor="decision-aval"
+                  >
+                    Decisión
+                  </label>
+                  <select
+                    id="decision-aval"
+                    value={decisionAval}
+                    onChange={(evento) =>
+                      establecerDecisionAval(evento.target.value)
+                    }
+                    className="w-full rounded-lg border border-line bg-page px-3 py-2 text-fg"
+                  >
+                    <option value="">Selecciona una decisión</option>
+                    <option value="FAVORABLE">Favorable</option>
+                    <option value="NO_FAVORABLE">No favorable</option>
+                  </select>
+                  <label
+                    className="block text-sm font-semibold"
+                    htmlFor="comentarios-aval"
+                  >
+                    Comentarios (opcional)
+                  </label>
+                  <textarea
+                    id="comentarios-aval"
+                    value={comentariosAval}
+                    onChange={(evento) =>
+                      establecerComentariosAval(evento.target.value)
+                    }
+                    rows={4}
+                    className="w-full rounded-lg border border-line bg-page px-3 py-2 text-fg"
+                  />
+                  <button
+                    type="button"
+                    onClick={registrarAval}
+                    disabled={!decisionAval || registrandoAval}
+                    className="btn min-h-10 rounded-full border-brand bg-brand px-5 font-semibold text-brand-fg disabled:opacity-60"
+                  >
+                    {registrandoAval ? "Registrando…" : "Registrar aval"}
+                  </button>
+                </div>
+              ) : (
+                <p className="mt-3 text-muted">
+                  {plazoAval?.abierto === false
+                    ? "El plazo para registrar avales está cerrado."
+                    : !versionCorregida
+                      ? "No hay una versión corregida para avalar."
+                      : "No es posible registrar el aval en este momento."}
+                </p>
+              )}
             </section>
           </>
         )}

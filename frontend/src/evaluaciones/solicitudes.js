@@ -276,3 +276,37 @@ export async function registrarDecisionComite(
     throw crearError(error, "registrar la decisión del comité");
   }
 }
+
+// SDGC-234: consultar y registrar el aval de presentación.
+export async function consultarAvalPresentacion(token, rolActivo, idArticulo) {
+  if (!token) throw new Error("Inicia sesión para consultar el aval.");
+
+  try {
+    const respuesta = await axios.get(`${URL_ARTICULOS}${idArticulo}/aval/`, {
+      headers: cabeceras(token, rolActivo),
+    });
+    return respuesta.data;
+  } catch (error) {
+    throw crearError(error, "consultar el aval de presentación");
+  }
+}
+
+export async function registrarAvalPresentacion(
+  token,
+  rolActivo,
+  idArticulo,
+  { decision_aval, comentarios },
+) {
+  if (!token) throw new Error("Inicia sesión para registrar el aval.");
+
+  try {
+    const respuesta = await axios.post(
+      `${URL_ARTICULOS}${idArticulo}/aval/`,
+      { decision_aval, comentarios },
+      { headers: cabeceras(token, rolActivo) },
+    );
+    return respuesta.data;
+  } catch (error) {
+    throw crearError(error, "registrar el aval de presentación");
+  }
+}
