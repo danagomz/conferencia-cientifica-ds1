@@ -577,9 +577,9 @@ function ListadoArticulos({ modo = "todos" }) {
                       {formatearFecha(art.fecha)}
                     </span>
 
-                    <div>
+                    <div className="min-w-0">
                       <span
-                        className={`inline-flex items-center whitespace-nowrap border-y border-r border-l-6 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${estado.clases}`}
+                        className={`inline-flex max-w-full items-center whitespace-normal break-words border-y border-r border-l-6 px-2 py-0.5 text-center text-[10px] font-bold uppercase leading-tight tracking-wider ${estado.clases}`}
                       >
                         {estado.etiqueta}
                       </span>
