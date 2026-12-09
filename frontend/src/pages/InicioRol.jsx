@@ -56,6 +56,10 @@ export function InicioRol({ rol }) {
       texto: "Configurar fechas y líneas temáticas",
       ruta: "/configuracion-conferencia",
     },
+    {
+      texto: "Configurar agenda del evento",
+      ruta: "/gestion/agenda",
+    },
   ];
 
   // SDGC-212 solo el comité evalúa artículos --> el administrador no

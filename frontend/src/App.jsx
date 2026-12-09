@@ -12,6 +12,7 @@ import { RegistroAutor } from "./pages/RegistroAutor";
 import { InicioRol } from "./pages/InicioRol";
 import { RegistroArticulo } from "./pages/RegistroArticulo";
 import { ConfiguracionConferencia } from "./pages/ConfiguracionConferencia";
+import { AgendaEvento } from "./pages/AgendaEvento";
 import { CrearUsuario } from "./pages/CrearUsuario";
 import { SelectorRol } from "./pages/SelectorRol";
 import ListadoArticulos from "./pages/articulos/ListadoArticulos";
@@ -147,6 +148,15 @@ function PaginaConfiguracionConferencia() {
   return <ConfiguracionConferencia />;
 }
 
+function PaginaAgendaEvento() {
+  const { sesion } = useAutenticacion();
+  if (!sesion.rolActivo) return <Navigate to={RUTA_ELEGIR_ROL} replace />;
+  if (!["ADMIN", "COMITE"].includes(sesion.rolActivo)) {
+    return <Navigate to={rutaInicial(sesion)} replace />;
+  }
+  return <AgendaEvento />;
+}
+
 function PaginaCrearUsuario() {
   const { sesion } = useAutenticacion();
   if (!sesion.rolActivo) return <Navigate to={RUTA_ELEGIR_ROL} replace />;
@@ -216,6 +226,10 @@ function Aplicacion() {
             <Route
               path="/configuracion-conferencia"
               element={<PaginaConfiguracionConferencia />}
+            />
+            <Route
+              path="/gestion/agenda"
+              element={<PaginaAgendaEvento />}
             />
             <Route path="/perfil/editar" element={<PaginaEditarPerfil />} />
             <Route
