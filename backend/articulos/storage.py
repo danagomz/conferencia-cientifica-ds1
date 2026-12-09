@@ -73,3 +73,46 @@ def url_firmada_pdf(ruta, segundos=300):
 
     respuesta = obtener_bucket().create_signed_url(ruta, segundos)
     return respuesta.get('signedURL') or respuesta.get('signedUrl')
+
+def subir_pdf_version_final(articulo_id, numero_entrega, contenido):
+    """Sube el PDF final de una entrega y devuelve su ruta."""
+
+    nombre_unico = f'{uuid.uuid4().hex}.pdf'
+
+    ruta = (
+        f'articulos/{articulo_id}/'
+        f'entregas_finales/{numero_entrega}/'
+        f'version_final/{nombre_unico}'
+    )
+
+    respuesta = obtener_bucket().upload(
+        path=ruta,
+        file=contenido,
+        file_options={
+            'content-type': 'application/pdf',
+        }
+    )
+
+    return respuesta.path
+
+
+def subir_pdf_cesion_firmada(articulo_id, numero_entrega, contenido):
+    """Sube el formato de transferencia firmado y devuelve su ruta."""
+
+    nombre_unico = f'{uuid.uuid4().hex}.pdf'
+
+    ruta = (
+        f'articulos/{articulo_id}/'
+        f'entregas_finales/{numero_entrega}/'
+        f'cesion_derechos/{nombre_unico}'
+    )
+
+    respuesta = obtener_bucket().upload(
+        path=ruta,
+        file=contenido,
+        file_options={
+            'content-type': 'application/pdf',
+        }
+    )
+
+    return respuesta.path
