@@ -13,6 +13,7 @@ const ETAPAS = [
   { tipo: "POSTULACION", nombre: "Postulación de artículos" },
   { tipo: "EVALUACION", nombre: "Evaluación por el comité científico" },
   { tipo: "VERSIONES_CORREGIDAS", nombre: "Entrega de versiones corregidas" },
+  { tipo: "AVALES", nombre: "Registro de avales para presentación" },
   { tipo: "PRESENTACION", nombre: "Presentación en la conferencia" },
   { tipo: "DOCUMENTOS_FINALES", nombre: "Documentos finales para publicación" },
 ];
@@ -323,7 +324,7 @@ export function ConfiguracionConferencia() {
         establecerPlazos([...actualizados]);
       }
       establecerMensajeExito(
-        "Los cinco plazos de la conferencia se guardaron correctamente.",
+        "Los seis plazos de la conferencia se guardaron correctamente.",
       );
     } catch (errorGuardado) {
       establecerMensajeError(errorGuardado.message);

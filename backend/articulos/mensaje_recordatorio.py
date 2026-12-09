@@ -2,7 +2,6 @@
 
 El correo solo lleva el artículo que el evaluador debe evaluar y la fecha límite de evaluación
 (CA-257, CA-261). Nunca incluye autores ni datos de otros jurados.
-Texto provisional mientras el equipo define el mensaje final (SDGC-289).
 """
 from zoneinfo import ZoneInfo
 
@@ -29,8 +28,13 @@ def cuerpo_recordatorio(asignacion, fecha_limite):
     limite = fecha_limite_local(articulo.id_conferencia, fecha_limite).strftime(FORMATO_FECHA)
     return (
         f'Hola {nombre},\n\n'
-        f'Tienes pendiente la evaluación del artículo "{articulo.titulo}".\n'
-        f'La fecha límite para registrarla es el {limite} '
+        f'Te recordamos que tienes pendiente la evaluación '
+        f'del artículo "{articulo.titulo}".\n\n'
+        f'La fecha límite para registrar tu evaluación es '
+        f'el {limite} '
         f'({articulo.id_conferencia.zona_horaria}).\n\n'
-        'Ingresa al Sistema de Gestión de Conferencias para registrar tu evaluación a tiempo.'
+        'Ingresa al Sistema de Gestión de Conferencias '
+        'para completar tu evaluación antes del vencimiento.\n\n'
+        'Saludos,\n'
+        'Sistema de Gestión de Conferencias'
     )
