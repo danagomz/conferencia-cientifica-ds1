@@ -13,6 +13,7 @@ from .seleccion_evaluadores import CandidatosEvaluadoresView
 from .asignaciones_evaluador import MisAsignacionesView
 from .decision_comite import DecisionComiteView, DecisionParaAutorView, NotificacionesDecisionView
 from .aval_presentacion import AvalPresentacionView
+from .consulta_avales_comite import AvalesComiteView
 from .evaluaciones import AceptarEvaluacionView, EvaluacionesArticuloView
 from .descarga_pdf_version import DescargarPdfVersionView
 from .ejecucion_recordatorios import EjecutarRecordatoriosView
@@ -74,6 +75,11 @@ urlpatterns = [
         'articulos/<int:pk>/aval/',
         AvalPresentacionView.as_view(),
         name='articulo-aval-presentacion',
+    ),
+    path(
+        'articulos/<int:pk>/avales/',
+        AvalesComiteView.as_view(),
+        name='articulo-avales-comite',
     ),
     path(
         'recordatorios/ejecutar/',
