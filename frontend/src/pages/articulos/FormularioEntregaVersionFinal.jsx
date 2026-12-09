@@ -27,11 +27,13 @@ function CampoDocumento({
         id={id}
         type="file"
         accept="application/pdf,.pdf"
+        required
         disabled={deshabilitado || validando}
         onChange={alSeleccionar}
         aria-invalid={Boolean(error)}
+        aria-required="true"
         aria-describedby={`${id}-ayuda${error ? ` ${id}-error` : ""}`}
-        className="file-input file-input-bordered mt-3 h-12 w-full rounded-md border border-line bg-soft/40 p-1.5 text-sm text-fg transition-colors hover:border-brand focus:border-brand disabled:cursor-not-allowed disabled:opacity-60 file:mr-3 file:h-full file:rounded border-line file:bg-panel file:px-3 file:text-xs file:font-semibold file:text-fg"
+        className="file-input file-input-bordered mt-3 h-12 w-full rounded-none border border-line bg-soft/40 p-1.5 text-sm text-fg transition-colors hover:border-brand focus:border-brand disabled:cursor-not-allowed disabled:opacity-60 file:mr-3 file:h-full file:rounded-none file:border-line file:bg-panel file:px-3 file:text-xs file:font-semibold file:text-fg"
       />
 
       {validando && (
@@ -135,7 +137,7 @@ export function FormularioEntregaVersionFinal({
         <CampoDocumento
           id="version-final"
           titulo="Versión final del artículo"
-          ayuda={`PDF · máximo ${TAMANO_MAXIMO_MB} MB`}
+          ayuda={`Obligatorio · PDF · máximo ${TAMANO_MAXIMO_MB} MB`}
           archivo={versionFinal}
           error={errorVersionFinal}
           validando={validandoVersionFinal}
@@ -145,7 +147,7 @@ export function FormularioEntregaVersionFinal({
         <CampoDocumento
           id="cesion-firmada"
           titulo="Formato de derechos firmado"
-          ayuda={`PDF · máximo ${TAMANO_MAXIMO_MB} MB`}
+          ayuda={`Obligatorio · PDF · máximo ${TAMANO_MAXIMO_MB} MB`}
           archivo={cesionFirmada}
           error={errorCesionFirmada}
           validando={validandoCesionFirmada}
