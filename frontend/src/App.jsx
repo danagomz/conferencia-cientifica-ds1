@@ -23,6 +23,7 @@ import { MisAsignaciones } from "./pages/evaluadores/MisAsignaciones";
 import { DetalleAsignacion } from "./pages/evaluadores/DetalleAsignacion";
 import { EvaluacionArticulo } from "./pages/evaluadores/EvaluacionArticulo";
 import { RevisionEvaluaciones } from "./pages/comite/RevisionEvaluaciones";
+import { ConsultaAvalesComite } from "./pages/comite/ConsultaAvalesComite";
 import { RetroalimentacionArticulo } from "./pages/articulos/RetroalimentacionArticulo";
 
 const EditarUsuario = lazy(() =>
@@ -273,6 +274,14 @@ function Aplicacion() {
               element={
                 <PaginaSoloComite>
                   <RevisionEvaluaciones />
+                </PaginaSoloComite>
+              }
+            />
+            <Route
+              path="/comite/articulos/:idArticulo/avales"
+              element={
+                <PaginaSoloComite>
+                  <ConsultaAvalesComite />
                 </PaginaSoloComite>
               }
             />

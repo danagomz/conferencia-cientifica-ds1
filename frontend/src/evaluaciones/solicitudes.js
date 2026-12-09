@@ -277,6 +277,38 @@ export async function registrarDecisionComite(
   }
 }
 
+// SDGC-247 (HU-019): consulta consolidada de los avales para el comité.
+export async function consultarAvalesComite(token, rolActivo, idArticulo) {
+  if (!token) {
+    throw new Error("Inicia sesión para consultar los avales.");
+  }
+
+  if (!idArticulo) {
+    throw new Error("No se indicó el artículo.");
+  }
+
+  try {
+    const respuesta = await axios.get(`${URL_ARTICULOS}${idArticulo}/avales/`, {
+      headers: cabeceras(token, rolActivo),
+    });
+
+    const datos = respuesta.data;
+
+    if (
+      !datos?.articulo ||
+      !Array.isArray(datos.evaluadores) ||
+      !datos?.totales ||
+      !datos?.plazo_aval
+    ) {
+      throw new Error("El servidor devolvió información de avales incompleta.");
+    }
+
+    return datos;
+  } catch (error) {
+    throw crearError(error, "consultar los avales del artículo");
+  }
+}
+
 // SDGC-234: consultar y registrar el aval de presentación.
 export async function consultarAvalPresentacion(token, rolActivo, idArticulo) {
   if (!token) throw new Error("Inicia sesión para consultar el aval.");
