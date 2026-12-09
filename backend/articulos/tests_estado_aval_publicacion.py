@@ -8,7 +8,7 @@ from .estado_aval_publicacion import (
     ESTADO_CON_AVAL_PUBLICACION,
     actualizar_estado_por_aval_publicacion,
 )
-from .models import Aval
+from .models import Aval, EntregaFinalArticulo
 from .tests_avales import crear_version
 from .tests_consulta import crear_articulo
 
@@ -25,6 +25,15 @@ class EstadoAvalPublicacionTests(TestCase):
             self.conf, self.linea, self.autor, estado=ESTADO_CON_AVAL_PRESENTACION
         )
         self.version = crear_version(self.articulo, self.autor)
+        self.entrega = self.crear_entrega()
+
+    def crear_entrega(self, final='f.pdf', cesion='c.pdf'):
+        return EntregaFinalArticulo.objects.create(
+            id_articulo=self.articulo, numero_entrega=1,
+            archivo_final_path=final, nombre_archivo_final='final.pdf', tamano_archivo_final=10,
+            archivo_cesion_path=cesion, nombre_archivo_cesion='cesion.pdf',
+            tamano_archivo_cesion=10, id_usuario_carga=self.autor,
+        )
 
     def emitir(self, usuario=None, tipo=Aval.TIPO_PUBLICACION, decision=Aval.DECISION_FAVORABLE):
         return Aval.objects.create(
@@ -83,3 +92,20 @@ class EstadoAvalPublicacionTests(TestCase):
 
     def test_estado_cabe_en_el_campo(self):
         self.assertLessEqual(len(ESTADO_CON_AVAL_PUBLICACION), 30)
+
+    # SDGC-389: sin documentos finales completos no cambia el estado.
+    def test_sin_entrega_final_no_cambia_el_estado(self):
+        self.entrega.delete()
+        self.emitir()
+        self.assertEqual(self.estado(), ESTADO_CON_AVAL_PRESENTACION)
+
+    def test_sin_pdf_final_o_sin_documento_firmado_no_cambia_el_estado(self):
+        for campo in ('archivo_final_path', 'archivo_cesion_path'):
+            EntregaFinalArticulo.objects.filter(pk=self.entrega.pk).update(**{campo: ''})
+            self.emitir()
+            self.assertEqual(self.estado(), ESTADO_CON_AVAL_PRESENTACION)
+            EntregaFinalArticulo.objects.filter(pk=self.entrega.pk).update(**{campo: 'x.pdf'})
+
+    def test_aval_no_favorable_aunque_haya_documentos_no_cambia_el_estado(self):
+        self.emitir(decision=Aval.DECISION_NO_FAVORABLE)
+        self.assertEqual(self.estado(), ESTADO_CON_AVAL_PRESENTACION)
