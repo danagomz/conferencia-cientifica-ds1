@@ -516,7 +516,7 @@ function ListadoArticulos({ modo = "todos" }) {
                             onClick={(evento) => evento.stopPropagation()}
                             className="relative z-20 inline-flex min-h-8 items-center whitespace-nowrap rounded-full border border-highlight bg-panel px-3.5 py-1 text-xs font-bold text-brand transition-colors hover:border-brand hover:bg-brand hover:text-brand-fg"
                           >
-                            Revisar evaluaciones
+                            Revisar evaluaciones y avales
                           </Link>
                           {art.evaluadores_asignados !== undefined && (
                             <span className="inline-flex w-fit items-center whitespace-nowrap text-xs font-semibold text-muted">
@@ -577,9 +577,9 @@ function ListadoArticulos({ modo = "todos" }) {
                       {formatearFecha(art.fecha)}
                     </span>
 
-                    <div>
+                    <div className="min-w-0">
                       <span
-                        className={`inline-flex items-center whitespace-nowrap border-y border-r border-l-6 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${estado.clases}`}
+                        className={`inline-flex max-w-full items-center whitespace-normal break-words border-y border-r border-l-6 px-2 py-0.5 text-left text-[10px] font-bold uppercase leading-tight tracking-wider ${estado.clases}`}
                       >
                         {estado.etiqueta}
                       </span>

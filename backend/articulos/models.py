@@ -437,3 +437,54 @@ class RecordatorioEvaluador(models.Model):
 
     def __str__(self):
         return f'{self.destinatario} - {self.estado_envio}'
+
+class EntregaFinalArticulo(models.Model):
+    """Historial de entregas finales de un artículo (HU-020, SDGC-252)."""
+
+    id_entrega = models.AutoField(primary_key=True)
+
+    id_articulo = models.ForeignKey(
+        Articulo,
+        on_delete=models.CASCADE,
+        db_column='id_articulo',
+        related_name='entregas_finales'
+    )
+
+    numero_entrega = models.PositiveIntegerField()
+
+    # PDF de la versión final del artículo.
+    archivo_final_path = models.CharField(max_length=500)
+    nombre_archivo_final = models.CharField(max_length=255)
+    tamano_archivo_final = models.PositiveBigIntegerField()
+
+    # Formato de transferencia de derechos firmado.
+    archivo_cesion_path = models.CharField(max_length=500)
+    nombre_archivo_cesion = models.CharField(max_length=255)
+    tamano_archivo_cesion = models.PositiveBigIntegerField()
+
+    fecha_entrega = models.DateTimeField(default=timezone.now)
+
+    id_usuario_carga = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        db_column='id_usuario_carga',
+        related_name='entregas_finales_cargadas'
+    )
+
+    class Meta:
+        db_table = 'entrega_final_articulo'
+        verbose_name = 'Entrega final de artículo'
+        verbose_name_plural = 'Entregas finales de artículos'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['id_articulo', 'numero_entrega'],
+                name='uq_entrega_final_articulo_numero'
+            )
+        ]
+        ordering = ['numero_entrega']
+
+    def __str__(self):
+        return (
+            f'{self.id_articulo.titulo} - '
+            f'Entrega final {self.numero_entrega}'
+        )
