@@ -42,6 +42,26 @@ def subir_pdf_articulo(articulo_id, numero_version, contenido):
 
 URL_FIRMADA_EXPIRACION_SEGUNDOS = 300
 
+def subir_pdf_formato_transferencia(conferencia_id, contenido):
+    """Sube el formato oficial de transferencia de derechos de una conferencia."""
+
+    nombre_unico = f'{uuid.uuid4().hex}.pdf'
+
+    ruta = (
+        f'conferencias/{conferencia_id}/'
+        f'formatos/{nombre_unico}'
+    )
+
+    respuesta = obtener_bucket().upload(
+        path=ruta,
+        file=contenido,
+        file_options={
+            'content-type': 'application/pdf',
+        }
+    )
+
+    return respuesta.path
+
 
 def crear_url_firmada_pdf(ruta, segundos=URL_FIRMADA_EXPIRACION_SEGUNDOS):
     """Genera una URL temporal para ver un PDF del bucket privado."""

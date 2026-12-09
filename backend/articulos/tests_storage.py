@@ -8,6 +8,7 @@ from .storage import (
     crear_url_firmada_pdf,
     obtener_bucket,
     subir_pdf_articulo,
+    subir_pdf_formato_transferencia,
 )
 
 
@@ -58,6 +59,33 @@ class StorageArticuloTests(SimpleTestCase):
         self.assertTrue(
             ruta_generada.startswith('articulos/15/versiones/1/')
         )
+        self.assertTrue(ruta_generada.endswith('.pdf'))
+        self.assertEqual(argumentos.kwargs['file'], contenido)
+        self.assertEqual(
+            argumentos.kwargs['file_options'],
+            {'content-type': 'application/pdf'},
+        )
+
+    @patch('articulos.storage.obtener_bucket')
+    def test_subir_pdf_formato_transferencia_envia_pdf_y_devuelve_ruta(
+        self, obtener_bucket_mock
+    ):
+        bucket = MagicMock()
+        obtener_bucket_mock.return_value = bucket
+
+        ruta_esperada = 'conferencias/5/formatos/archivo.pdf'
+        bucket.upload.return_value = SimpleNamespace(path=ruta_esperada)
+
+        contenido = b'%PDF-1.4 formato de transferencia'
+
+        resultado = subir_pdf_formato_transferencia(5, contenido)
+
+        self.assertEqual(resultado, ruta_esperada)
+
+        argumentos = bucket.upload.call_args
+        ruta_generada = argumentos.kwargs['path']
+
+        self.assertTrue(ruta_generada.startswith('conferencias/5/formatos/'))
         self.assertTrue(ruta_generada.endswith('.pdf'))
         self.assertEqual(argumentos.kwargs['file'], contenido)
         self.assertEqual(

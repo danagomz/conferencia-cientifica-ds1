@@ -27,6 +27,12 @@ class Conferencia(models.Model):
         null=True,
         blank=True
     )
+    formato_transferencia_path = models.CharField(
+        max_length=500,
+        null=True,
+        blank=True
+    )
+
 
     class Meta:
         db_table = 'conferencia'
