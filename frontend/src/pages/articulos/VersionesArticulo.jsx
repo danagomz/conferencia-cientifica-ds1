@@ -5,6 +5,7 @@ import { IconoPdf } from "../../components/IconoPdf";
 import { formatearTamano } from "../../articulos/formatearTamano";
 import { validarArchivoPdf } from "../../articulos/validarArchivoPdf";
 import { EntregaVersionCorregida } from "./EntregaVersionCorregida";
+import { EntregaVersionFinal } from "./EntregaVersionFinal";
 import { infoEstado } from "../../articulos/estados";
 import {
   cargarVersionArticulo,
@@ -518,6 +519,8 @@ export function VersionesArticulo() {
   // interfaz bloquea exactamente en ese caso y deja el resto al servidor.
   const plazoCerrado = plazo?.abierto === false;
   const cargaBloqueadaPorPlazo = plazoCerrado && versiones.length === 0;
+  const esEntregaVersionFinal =
+    articulo?.estado === "CON AVAL PARA PRESENTACIÓN";
 
   let motivoDeshabilitado = "";
   if (!esResponsable) {
@@ -579,12 +582,15 @@ export function VersionesArticulo() {
             Autor
           </p>
           <h1 className="mt-2 text-3xl font-bold tracking-tight text-brand">
-            Versiones del artículo
+            {esEntregaVersionFinal
+              ? "Entrega de versión final"
+              : "Versiones del artículo"}
           </h1>
           <div className="mt-3 h-1 w-12 rounded-full bg-brand" />
           <p className="mt-3 max-w-2xl text-sm text-muted">
-            Carga una nueva versión en PDF y consulta el historial completo de
-            versiones conservadas.
+            {esEntregaVersionFinal
+              ? "Entrega los documentos finales del artículo y consulta el historial de versiones conservadas."
+              : "Carga una nueva versión en PDF y consulta el historial completo de versiones conservadas."}
           </p>
         </section>
 
@@ -645,65 +651,74 @@ export function VersionesArticulo() {
               </div>
             </section>
 
-            {/* Carga de nueva versión o entrega de la versión corregida */}
-            <section
-              aria-labelledby="titulo-carga-version"
-              className="mt-6 overflow-hidden bg-panel shadow-md"
-            >
-              <div className="h-1 w-full bg-gradient-to-r from-brand via-highlight to-brand" />
-              <div className="px-6 py-6">
-                <h2
-                  id="titulo-carga-version"
-                  className="text-lg font-bold text-fg"
-                >
-                  {esEntregaCorregida
-                    ? "Entregar versión corregida"
-                    : "Cargar nueva versión"}
-                </h2>
+            {esEntregaVersionFinal ? (
+              <EntregaVersionFinal
+                idArticulo={id}
+                idConferencia={articulo.id_conferencia}
+                token={token}
+                esResponsable={esResponsable}
+              />
+            ) : (
+              /* Carga de nueva versión o entrega de la versión corregida */
+              <section
+                aria-labelledby="titulo-carga-version"
+                className="mt-6 overflow-hidden bg-panel shadow-md"
+              >
+                <div className="h-1 w-full bg-gradient-to-r from-brand via-highlight to-brand" />
+                <div className="px-6 py-6">
+                  <h2
+                    id="titulo-carga-version"
+                    className="text-lg font-bold text-fg"
+                  >
+                    {esEntregaCorregida
+                      ? "Entregar versión corregida"
+                      : "Cargar nueva versión"}
+                  </h2>
 
-                {esEntregaCorregida ? (
-                  <EntregaVersionCorregida
-                    archivo={archivo}
-                    enviando={enviando}
-                    validando={validando}
-                    errorArchivo={errorArchivo}
-                    motivoDeshabilitado={motivoDeshabilitado}
-                    entradaArchivo={entradaArchivo}
-                    alSeleccionar={seleccionarArchivo}
-                    alQuitar={limpiarArchivo}
-                    alEnviar={enviarVersion}
-                  />
-                ) : (
-                  <>
-                    <AvisoPlazo
-                      plazo={plazo}
-                      cargaBloqueada={cargaBloqueadaPorPlazo}
-                    />
-
-                    <FormularioCarga
+                  {esEntregaCorregida ? (
+                    <EntregaVersionCorregida
                       archivo={archivo}
-                      cargando={enviando}
-                      deshabilitado={formularioDeshabilitado || validando}
+                      enviando={enviando}
+                      validando={validando}
+                      errorArchivo={errorArchivo}
                       motivoDeshabilitado={motivoDeshabilitado}
                       entradaArchivo={entradaArchivo}
                       alSeleccionar={seleccionarArchivo}
                       alQuitar={limpiarArchivo}
                       alEnviar={enviarVersion}
                     />
-                  </>
-                )}
+                  ) : (
+                    <>
+                      <AvisoPlazo
+                        plazo={plazo}
+                        cargaBloqueada={cargaBloqueadaPorPlazo}
+                      />
 
-                {notificacion && (
-                  <Notificacion
-                    key={notificacion.id}
-                    tipo={notificacion.tipo}
-                    titulo={notificacion.titulo}
-                    mensaje={notificacion.mensaje}
-                    alCerrar={cerrarNotificacion}
-                  />
-                )}
-              </div>
-            </section>
+                      <FormularioCarga
+                        archivo={archivo}
+                        cargando={enviando}
+                        deshabilitado={formularioDeshabilitado || validando}
+                        motivoDeshabilitado={motivoDeshabilitado}
+                        entradaArchivo={entradaArchivo}
+                        alSeleccionar={seleccionarArchivo}
+                        alQuitar={limpiarArchivo}
+                        alEnviar={enviarVersion}
+                      />
+                    </>
+                  )}
+
+                  {notificacion && (
+                    <Notificacion
+                      key={notificacion.id}
+                      tipo={notificacion.tipo}
+                      titulo={notificacion.titulo}
+                      mensaje={notificacion.mensaje}
+                      alCerrar={cerrarNotificacion}
+                    />
+                  )}
+                </div>
+              </section>
+            )}
 
             {/* Historial */}
             <section

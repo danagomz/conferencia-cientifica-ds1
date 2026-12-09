@@ -6,6 +6,7 @@ function CampoDocumento({
   id,
   titulo,
   ayuda,
+  referencia,
   archivo,
   error,
   validando,
@@ -25,6 +26,7 @@ function CampoDocumento({
       </p>
       <input
         id={id}
+        ref={referencia}
         type="file"
         accept="application/pdf,.pdf"
         required
@@ -68,6 +70,8 @@ function CampoDocumento({
 export function FormularioEntregaVersionFinal({
   versionFinal,
   cesionFirmada,
+  entradaVersionFinal,
+  entradaCesionFirmada,
   errorVersionFinal,
   errorCesionFirmada,
   validandoVersionFinal,
@@ -121,7 +125,7 @@ export function FormularioEntregaVersionFinal({
         <button
           type="button"
           onClick={alDescargarFormato}
-          disabled={!formatoDisponible || descargandoFormato || deshabilitado}
+          disabled={!formatoDisponible || descargandoFormato}
           className="mt-3 min-h-9 shrink-0 rounded-full border border-line bg-panel px-4 py-2 text-xs font-semibold text-fg transition-colors hover:border-brand hover:bg-brand hover:text-brand-fg disabled:cursor-not-allowed disabled:opacity-60 sm:mt-0"
         >
           {descargandoFormato ? "Preparando descarga…" : "Descargar formato"}
@@ -138,6 +142,7 @@ export function FormularioEntregaVersionFinal({
           id="version-final"
           titulo="Versión final del artículo"
           ayuda={`Obligatorio · PDF · máximo ${TAMANO_MAXIMO_MB} MB`}
+          referencia={entradaVersionFinal}
           archivo={versionFinal}
           error={errorVersionFinal}
           validando={validandoVersionFinal}
@@ -148,6 +153,7 @@ export function FormularioEntregaVersionFinal({
           id="cesion-firmada"
           titulo="Formato de derechos firmado"
           ayuda={`Obligatorio · PDF · máximo ${TAMANO_MAXIMO_MB} MB`}
+          referencia={entradaCesionFirmada}
           archivo={cesionFirmada}
           error={errorCesionFirmada}
           validando={validandoCesionFirmada}
@@ -158,12 +164,7 @@ export function FormularioEntregaVersionFinal({
 
       <button
         type="submit"
-        disabled={
-          bloqueado ||
-          !formatoDisponible ||
-          !versionFinal ||
-          !cesionFirmada
-        }
+        disabled={bloqueado || !formatoDisponible}
         className="btn mt-5 h-10 min-h-10 rounded-full border border-brand bg-brand px-5 text-sm font-semibold text-brand-fg shadow-xs transition hover:border-brand-hover hover:bg-brand-hover hover:text-brand-hover-fg disabled:cursor-not-allowed disabled:border-line disabled:bg-soft disabled:text-muted disabled:opacity-70"
       >
         {enviando && (
