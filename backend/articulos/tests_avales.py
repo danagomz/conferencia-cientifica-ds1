@@ -68,6 +68,23 @@ class AvalModeloTests(TestCase):
         self.assertEqual(aval.tipo_aval, 'PRESENTACION')
         self.assertEqual(aval.decision_aval, 'FAVORABLE')
 
+    def test_guarda_aval_final_asociado_a_version_y_revisor(self):
+        aval = Aval.objects.create(
+            id_version=self.version,
+            id_usuario_emite=self.comite,
+            id_asignacion=None,
+            tipo_aval=Aval.TIPO_PUBLICACION,
+            decision_aval=Aval.DECISION_FAVORABLE,
+            comentarios='La versión final y los documentos cumplen los requisitos.',
+        )
+
+        self.assertEqual(Aval.objects.count(), 1)
+        self.assertEqual(aval.id_version, self.version)
+        self.assertEqual(aval.id_usuario_emite, self.comite)
+        self.assertIsNone(aval.id_asignacion)
+        self.assertEqual(aval.tipo_aval, Aval.TIPO_PUBLICACION)
+        self.assertEqual(aval.decision_aval, Aval.DECISION_FAVORABLE)
+
     def test_guarda_aval_no_favorable(self):
         aval = Aval.objects.create(
             id_version=self.version,
