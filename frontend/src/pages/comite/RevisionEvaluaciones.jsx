@@ -199,6 +199,20 @@ export function RevisionEvaluaciones() {
             <h1 className="mt-2 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
               {datos.articulo.titulo}
             </h1>
+            <Link
+              to={`/comite/articulos/${idArticulo}/avales`}
+              className="group mt-5 inline-flex items-center gap-2 rounded-full bg-[#02111B] px-6 py-3 text-sm font-semibold text-white shadow-sm ring-1 ring-[#02111B] transition-all duration-200 hover:bg-[#162B3A] hover:shadow-md active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#02111B] focus-visible:ring-offset-2"
+            >
+              <span className="leading-none">
+                Consultar avales de presentación
+              </span>
+              <span
+                aria-hidden="true"
+                className="-mt-0.5 inline-block text-xl font-normal leading-none transition-transform duration-200 group-hover:translate-x-1"
+              >
+                ›
+              </span>
+            </Link>
 
             <section
               aria-labelledby="titulo-resumen"
