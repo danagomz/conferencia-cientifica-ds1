@@ -317,3 +317,45 @@ class DescansoAgenda(models.Model):
 
     def __str__(self):
         return f"{self.nombre} - {self.hora_inicio}"
+
+class PresentacionAgenda(models.Model):
+    """Artículo asignado a una sesión de la agenda."""
+
+    id_presentacion = models.AutoField(primary_key=True)
+
+    id_sesion = models.ForeignKey(
+        SesionAgenda,
+        on_delete=models.CASCADE,
+        db_column='id_sesion',
+        related_name='presentaciones'
+    )
+
+    id_articulo = models.ForeignKey(
+        'articulos.Articulo',
+        on_delete=models.PROTECT,
+        db_column='id_articulo',
+        related_name='presentaciones_agenda'
+    )
+
+    orden = models.PositiveSmallIntegerField()
+    hora_inicio = models.TimeField()
+    hora_fin = models.TimeField()
+
+    class Meta:
+        db_table = 'presentacion_agenda'
+        verbose_name = 'Presentación de agenda'
+        verbose_name_plural = 'Presentaciones de agenda'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['id_articulo'],
+                name='uq_articulo_en_agenda'
+            ),
+            models.UniqueConstraint(
+                fields=['id_sesion', 'orden'],
+                name='uq_orden_presentacion_sesion'
+            ),
+        ]
+        ordering = ['id_sesion', 'orden']
+
+    def __str__(self):
+        return f"{self.id_articulo.titulo} - {self.hora_inicio}"

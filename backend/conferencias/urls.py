@@ -3,6 +3,7 @@ from django.urls import path
 from .views import ConferenciaListCreateView, ConferenciaDetailView
 from .views_lineas import LineaTematicaDetailView, LineaTematicaListCreateView
 from .views_plazos import PlazoDetailView, PlazoListCreateView
+from .generar_agenda import GenerarAgendaView
 
 urlpatterns = [
     path(
@@ -34,5 +35,10 @@ urlpatterns = [
         'conferencias/<int:id_conferencia>/plazos/<int:id_plazo>/',
         PlazoDetailView.as_view(),
         name='plazo-detail'
+    ),
+    path(
+        'conferencias/<int:id_conferencia>/generar-agenda/',
+        GenerarAgendaView.as_view(),
+        name='generar-agenda',
     ),
 ]
