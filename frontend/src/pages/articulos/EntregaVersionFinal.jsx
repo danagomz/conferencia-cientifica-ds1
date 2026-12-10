@@ -140,6 +140,7 @@ export function EntregaVersionFinal({
   idConferencia,
   token,
   esResponsable,
+  soloLectura = false,
 }) {
   const entradaVersionFinal = useRef(null);
   const entradaCesionFirmada = useRef(null);
@@ -287,7 +288,8 @@ export function EntregaVersionFinal({
     if (!estado.formato_transferencia_disponible) {
       setAviso({
         tipo: "error",
-        mensaje: "El formato oficial aún no está disponible para esta conferencia.",
+        mensaje:
+          "El formato oficial aún no está disponible para esta conferencia.",
       });
       return;
     }
@@ -354,8 +356,7 @@ export function EntregaVersionFinal({
   }
 
   const plazo = estado?.plazo_entrega_final;
-  const formatoDisponible =
-    estado?.formato_transferencia_disponible === true;
+  const formatoDisponible = estado?.formato_transferencia_disponible === true;
   let motivoDeshabilitado = "";
 
   if (!esResponsable) {
@@ -382,7 +383,7 @@ export function EntregaVersionFinal({
           id="titulo-entrega-final"
           className="text-lg font-bold text-fg sm:text-xl"
         >
-          Entregar versión final
+          {soloLectura ? "Versión final aprobada" : "Entregar versión final"}
         </h2>
 
         {cargandoEstado ? (
@@ -412,39 +413,53 @@ export function EntregaVersionFinal({
           </div>
         ) : estado ? (
           <>
-            <p className="mt-2 text-sm text-muted">
-              Adjunta los dos documentos requeridos antes de la fecha límite.
-            </p>
-            {plazo?.fecha_fin && plazo.abierto && (
-              <p className="mt-2 text-xs text-muted">
-                Fecha límite: {formatearFecha(plazo.fecha_fin)}
+            {soloLectura ? (
+              <p
+                role="status"
+                className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+              >
+                El artículo ya tiene aval para publicación. Aquí puedes
+                consultar tus entregas finales.
               </p>
+            ) : (
+              <>
+                <p className="mt-2 text-sm text-muted">
+                  Adjunta los dos documentos requeridos antes de la fecha
+                  límite.
+                </p>
+                {plazo?.fecha_fin && plazo.abierto && (
+                  <p className="mt-2 text-xs text-muted">
+                    Fecha límite: {formatearFecha(plazo.fecha_fin)}
+                  </p>
+                )}
+
+                <FormularioEntregaVersionFinal
+                  versionFinal={versionFinal}
+                  cesionFirmada={cesionFirmada}
+                  errorVersionFinal={errores.versionFinal}
+                  errorCesionFirmada={errores.cesionFirmada}
+                  validandoVersionFinal={validando.versionFinal}
+                  validandoCesionFirmada={validando.cesionFirmada}
+                  enviando={enviando}
+                  deshabilitado={Boolean(motivoDeshabilitado)}
+                  motivoDeshabilitado={motivoDeshabilitado}
+                  formatoDisponible={formatoDisponible}
+                  descargandoFormato={descargandoFormato}
+                  alDescargarFormato={descargarFormato}
+                  alSeleccionarVersionFinal={(evento) =>
+                    seleccionarDocumento("versionFinal", evento)
+                  }
+                  alSeleccionarCesionFirmada={(evento) =>
+                    seleccionarDocumento("cesionFirmada", evento)
+                  }
+                  alEnviar={enviarEntrega}
+                  entradaVersionFinal={entradaVersionFinal}
+                  entradaCesionFirmada={entradaCesionFirmada}
+                />
+                <AvisoEntrega aviso={aviso} alCerrar={() => setAviso(null)} />
+              </>
             )}
 
-            <FormularioEntregaVersionFinal
-              versionFinal={versionFinal}
-              cesionFirmada={cesionFirmada}
-              errorVersionFinal={errores.versionFinal}
-              errorCesionFirmada={errores.cesionFirmada}
-              validandoVersionFinal={validando.versionFinal}
-              validandoCesionFirmada={validando.cesionFirmada}
-              enviando={enviando}
-              deshabilitado={Boolean(motivoDeshabilitado)}
-              motivoDeshabilitado={motivoDeshabilitado}
-              formatoDisponible={formatoDisponible}
-              descargandoFormato={descargandoFormato}
-              alDescargarFormato={descargarFormato}
-              alSeleccionarVersionFinal={(evento) =>
-                seleccionarDocumento("versionFinal", evento)
-              }
-              alSeleccionarCesionFirmada={(evento) =>
-                seleccionarDocumento("cesionFirmada", evento)
-              }
-              alEnviar={enviarEntrega}
-              entradaVersionFinal={entradaVersionFinal}
-              entradaCesionFirmada={entradaCesionFirmada}
-            />
-            <AvisoEntrega aviso={aviso} alCerrar={() => setAviso(null)} />
             <HistorialEntregas entregas={estado.entregas} />
           </>
         ) : null}

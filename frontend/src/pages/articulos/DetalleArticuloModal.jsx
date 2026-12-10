@@ -5,6 +5,13 @@ import {
   obtenerArticulo,
   obtenerEvaluadoresAsignados,
 } from "../../articulos/solicitudes";
+import { consultarRevisionFinal } from "../../evaluaciones/solicitudes";
+import { obtenerEstadoEntregaFinal } from "../../articulos/entregaFinal";
+
+const ESTADOS_CON_ENTREGA_FINAL = [
+  "CON AVAL PARA PRESENTACIÓN",
+  "CON AVAL PARA PUBLICACIÓN",
+];
 
 function formatearFecha(valor) {
   if (!valor) return "Sin fecha registrada";
@@ -90,6 +97,269 @@ function ListaVersiones({ versiones }) {
   );
 }
 
+function ResultadoEntregaFinal({
+  articulo,
+  idArticulo,
+  token,
+  rolActivo,
+  correoUsuario,
+}) {
+  const [resultado, establecerResultado] = useState(null);
+
+  const correoActual = correoUsuario?.trim().toLowerCase();
+  const esAutor = (articulo.autores ?? []).some(
+    (autor) =>
+      typeof autor.email === "string" &&
+      autor.email.trim().toLowerCase() === correoActual,
+  );
+
+  const autorizado =
+    rolActivo === "COMITE" && Boolean(correoActual) && !esAutor;
+
+  useEffect(() => {
+    if (!autorizado) return undefined;
+
+    let activo = true;
+
+    consultarRevisionFinal(token, rolActivo, idArticulo)
+      .then((respuesta) => {
+        if (activo) {
+          establecerResultado({
+            idArticulo: Number(idArticulo),
+            datos: respuesta,
+            error: "",
+          });
+        }
+      })
+      .catch((errorConsulta) => {
+        if (activo) {
+          establecerResultado({
+            idArticulo: Number(idArticulo),
+            datos: null,
+            error:
+              errorConsulta instanceof Error
+                ? errorConsulta.message
+                : "No se pudo consultar la entrega final.",
+          });
+        }
+      });
+
+    return () => {
+      activo = false;
+    };
+  }, [autorizado, idArticulo, rolActivo, token]);
+
+  if (!autorizado) return null;
+
+  const resultadoActual =
+    resultado?.idArticulo === Number(idArticulo) ? resultado : null;
+  const datosActuales = resultadoActual?.datos;
+  const entrega = datosActuales?.ultima_entrega;
+  const aval = datosActuales?.avales_finales?.[0];
+  const esPublicacionAprobada = articulo.estado === "CON AVAL PARA PUBLICACIÓN";
+  const error = resultadoActual?.error ?? "";
+  const mostrandoCarga = !error && !datosActuales;
+
+  return (
+    <section className="mt-6 border border-line bg-panel p-5">
+      <h3 className="font-display text-lg font-bold">
+        Entrega y revisión de publicación
+      </h3>
+
+      {mostrandoCarga ? (
+        <p role="status" className="mt-3 text-sm text-muted">
+          Consultando documentos y resultado…
+        </p>
+      ) : error ? (
+        <p role="alert" className="mt-3 text-sm text-red-700">
+          {error}
+        </p>
+      ) : (
+        <>
+          {esPublicacionAprobada && (
+            <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-5 text-emerald-950">
+              <h4 className="text-xl font-bold">
+                Resultado de la revisión final
+              </h4>
+
+              {aval ? (
+                <div className="mt-3 space-y-2.5 text-base">
+                  <p>
+                    <span className="font-semibold">Decisión:</span>{" "}
+                    {aval.decision_aval === "FAVORABLE"
+                      ? "Favorable"
+                      : "No favorable"}
+                  </p>
+
+                  <div>
+                    <p>
+                      <span className="font-semibold">Revisor:</span>{" "}
+                      {aval.revisor}
+                    </p>
+                    <p className="text-sm text-emerald-800/80">
+                      {formatearFecha(aval.fecha_aval)}
+                    </p>
+                  </div>
+
+                  <p className="whitespace-pre-wrap pt-1">
+                    <span className="font-semibold">Comentarios:</span>{" "}
+                    {aval.comentarios || "Sin comentarios."}
+                  </p>
+                </div>
+              ) : (
+                <p role="alert" className="mt-2 text-base">
+                  No se encontró el resultado de la revisión final.
+                </p>
+              )}
+            </div>
+          )}
+
+          {entrega ? (
+            <>
+              <p className="mt-4 text-sm text-muted">
+                Entrega {entrega.numero_entrega} ·{" "}
+                {formatearFecha(entrega.fecha_entrega)}
+              </p>
+
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <article className="border border-line p-4">
+                  <h4 className="font-semibold">Versión final</h4>
+                  <p className="mt-1 break-words text-sm text-muted">
+                    {entrega.nombre_version_final || "Documento sin nombre"}
+                  </p>
+                  {entrega.url_version_final ? (
+                    <a
+                      href={entrega.url_version_final}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-3 inline-flex rounded-full bg-[#02111B] px-4 py-2 text-sm font-semibold text-white"
+                    >
+                      Abrir PDF
+                    </a>
+                  ) : (
+                    <p role="alert" className="mt-2 text-sm text-red-700">
+                      No se pudo obtener el enlace al PDF.
+                    </p>
+                  )}
+                </article>
+
+                <article className="border border-line p-4">
+                  <h4 className="font-semibold">Cesión de derechos firmada</h4>
+                  <p className="mt-1 break-words text-sm text-muted">
+                    {entrega.nombre_cesion || "Documento sin nombre"}
+                  </p>
+                  {entrega.url_cesion_firmada ? (
+                    <a
+                      href={entrega.url_cesion_firmada}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-3 inline-flex rounded-full bg-[#02111B] px-4 py-2 text-sm font-semibold text-white"
+                    >
+                      Abrir PDF
+                    </a>
+                  ) : (
+                    <p role="alert" className="mt-2 text-sm text-red-700">
+                      No se pudo obtener el enlace al documento firmado.
+                    </p>
+                  )}
+                </article>
+              </div>
+            </>
+          ) : (
+            <p className="mt-3 text-sm text-muted">
+              Aún no hay una entrega final registrada.
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function EntregasFinalesAutor({ idArticulo, token }) {
+  const [consulta, establecerConsulta] = useState(null);
+
+  useEffect(() => {
+    let activo = true;
+
+    obtenerEstadoEntregaFinal(token, idArticulo)
+      .then((respuesta) => {
+        if (activo) {
+          establecerConsulta({
+            idArticulo: Number(idArticulo),
+            respuesta,
+            error: "",
+          });
+        }
+      })
+      .catch((errorConsulta) => {
+        if (activo) {
+          establecerConsulta({
+            idArticulo: Number(idArticulo),
+            respuesta: null,
+            error:
+              errorConsulta instanceof Error
+                ? errorConsulta.message
+                : "No se pudo consultar el historial de entregas finales.",
+          });
+        }
+      });
+
+    return () => {
+      activo = false;
+    };
+  }, [idArticulo, token]);
+
+  const consultaActual =
+    consulta?.idArticulo === Number(idArticulo) ? consulta : null;
+  const error = consultaActual?.error ?? "";
+  const datos = consultaActual?.respuesta;
+  const entregas = datos?.entregas ?? [];
+
+  return (
+    <section className="mt-6 border border-line bg-panel p-5">
+      <h3 className="font-display text-lg font-bold">Mis entregas finales</h3>
+
+      {!consultaActual ? (
+        <p role="status" className="mt-3 text-sm text-muted">
+          Consultando tus entregas…
+        </p>
+      ) : error ? (
+        <p role="alert" className="mt-3 text-sm text-red-700">
+          {error}
+        </p>
+      ) : entregas.length === 0 ? (
+        <p className="mt-3 text-sm text-muted">
+          Aún no has enviado una entrega final.
+        </p>
+      ) : (
+        <div className="mt-3 divide-y divide-line border-y border-line">
+          {entregas.map((entrega) => (
+            <article key={entrega.id_entrega} className="py-4">
+              <p className="font-semibold">
+                Entrega {entrega.numero_entrega} ·{" "}
+                {formatearFecha(entrega.fecha_entrega)}
+              </p>
+
+              <p className="mt-2 text-sm text-muted">
+                Versión final: {entrega.nombre_version_final}
+              </p>
+              <p className="mt-1 text-sm text-muted">
+                Cesión firmada: {entrega.nombre_cesion}
+              </p>
+
+              <p className="mt-1 text-xs text-muted">
+                {formatearTamano(entrega.tamano_version_final)} ·{" "}
+                {formatearTamano(entrega.tamano_cesion)}
+              </p>
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function EstadoDetalle({
   cargando,
   error,
@@ -98,6 +368,9 @@ function EstadoDetalle({
   cargandoAsignados,
   errorAsignados,
   rolActivo,
+  idArticulo,
+  token,
+  correoUsuario,
 }) {
   if (cargando) {
     return (
@@ -126,7 +399,19 @@ function EstadoDetalle({
   }
 
   const estado = infoEstado(articulo.estado);
+  const esFlujoFinalComite =
+    rolActivo === "COMITE" &&
+    ESTADOS_CON_ENTREGA_FINAL.includes(articulo.estado);
 
+  const correoActual = correoUsuario?.trim().toLowerCase();
+  const autorResponsable = (articulo.autores ?? []).find(
+    (autor) => autor.es_responsable,
+  );
+  const esFlujoFinalAutor =
+    rolActivo === "AUTOR" &&
+    ESTADOS_CON_ENTREGA_FINAL.includes(articulo.estado) &&
+    Boolean(correoActual) &&
+    autorResponsable?.email?.trim().toLowerCase() === correoActual;
   return (
     <>
       <div className="flex flex-col gap-4 border-b border-line pb-6 sm:flex-row sm:items-start sm:justify-between">
@@ -149,6 +434,18 @@ function EstadoDetalle({
           {estado.etiqueta}
         </span>
       </div>
+
+      {esFlujoFinalComite ? (
+        <ResultadoEntregaFinal
+          articulo={articulo}
+          idArticulo={idArticulo}
+          token={token}
+          rolActivo={rolActivo}
+          correoUsuario={correoUsuario}
+        />
+      ) : esFlujoFinalAutor ? (
+        <EntregasFinalesAutor idArticulo={idArticulo} token={token} />
+      ) : null}
 
       <div className="mt-6 grid gap-6 sm:grid-cols-2">
         <div>
@@ -235,6 +532,7 @@ function EstadoDetalle({
           )}
         </section>
       )}
+
       <section className="mt-8">
         <h3 className="text-lg font-bold text-fg">Versiones y documentos</h3>
         <div className="mt-3">
@@ -242,15 +540,17 @@ function EstadoDetalle({
         </div>
       </section>
 
-      <section className="mt-8 border-t border-line pt-6">
-        <h3 className="text-lg font-bold text-fg">Cesión de derechos</h3>
+      {!esFlujoFinalComite && !esFlujoFinalAutor && (
+        <section className="mt-8 border-t border-line pt-6">
+          <h3 className="text-lg font-bold text-fg">Cesión de derechos</h3>
 
-        <p className="mt-2 text-sm text-muted">
-          {articulo.cesion?.cargada
-            ? `Documento cargado el ${formatearFecha(articulo.cesion.fecha)}.`
-            : "No hay documento de cesión cargado."}
-        </p>
-      </section>
+          <p className="mt-2 text-sm text-muted">
+            {articulo.cesion?.cargada
+              ? `Documento cargado el ${formatearFecha(articulo.cesion.fecha)}.`
+              : "No hay documento de cesión cargado."}
+          </p>
+        </section>
+      )}
 
       {Array.isArray(articulo.evaluaciones) && (
         <section className="mt-8 border-t border-line pt-6">
@@ -341,6 +641,7 @@ export function DetalleArticuloModal({ idArticulo, alCerrar }) {
       activo = false;
     };
   }, [idArticulo, sesion?.tokenAcceso, sesion?.rolActivo]);
+
   if (!idArticulo) return null;
 
   return (
@@ -378,6 +679,9 @@ export function DetalleArticuloModal({ idArticulo, alCerrar }) {
             cargandoAsignados={cargandoAsignados}
             errorAsignados={errorAsignados}
             rolActivo={sesion?.rolActivo}
+            idArticulo={idArticulo}
+            token={sesion?.tokenAcceso}
+            correoUsuario={sesion?.usuario?.correo}
           />
         </div>
       </div>

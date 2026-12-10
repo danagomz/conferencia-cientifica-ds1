@@ -342,3 +342,70 @@ export async function registrarAvalPresentacion(
     throw crearError(error, "registrar el aval de presentación");
   }
 }
+
+// HU-021: consultar y registrar la revisión final de publicación.
+
+export async function consultarRevisionFinal(token, rolActivo, idArticulo) {
+  if (!token) {
+    throw new Error("Inicia sesión para consultar la revisión final.");
+  }
+
+  try {
+    const respuesta = await axios.get(
+      `${URL_ARTICULOS}${idArticulo}/revision-final/`,
+      {
+        headers: cabeceras(token, rolActivo),
+      },
+    );
+
+    const datos = respuesta.data;
+
+    if (
+      !datos?.articulo ||
+      !datos?.plazo_revision_final ||
+      !Array.isArray(datos.avales_finales)
+    ) {
+      throw new Error(
+        "El servidor devolvió información de revisión final incompleta.",
+      );
+    }
+
+    return datos;
+  } catch (error) {
+    throw crearError(error, "consultar la revisión final");
+  }
+}
+
+export async function registrarRevisionFinal(
+  token,
+  rolActivo,
+  idArticulo,
+  { decision_aval, comentarios },
+) {
+  if (!token) {
+    throw new Error("Inicia sesión para registrar la revisión final.");
+  }
+
+  try {
+    const respuesta = await axios.post(
+      `${URL_ARTICULOS}${idArticulo}/revision-final/`,
+      {
+        decision_aval,
+        comentarios,
+      },
+      {
+        headers: cabeceras(token, rolActivo),
+      },
+    );
+
+    if (!respuesta.data?.aval) {
+      throw new Error(
+        "El servidor no confirmó el registro de la revisión final.",
+      );
+    }
+
+    return respuesta.data;
+  } catch (error) {
+    throw crearError(error, "registrar la revisión final");
+  }
+}
