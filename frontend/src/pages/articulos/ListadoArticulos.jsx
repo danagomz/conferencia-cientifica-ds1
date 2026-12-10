@@ -518,6 +518,25 @@ function ListadoArticulos({ modo = "todos" }) {
                           >
                             Revisar evaluaciones y avales
                           </Link>
+                          {art.estado === "CON AVAL PARA PRESENTACIÓN" && (
+                            <Link
+                              to={`/comite/articulos/${art.id}/revision-final`}
+                              onClick={(evento) => evento.stopPropagation()}
+                              className="relative z-20 inline-flex min-h-8 items-center whitespace-nowrap rounded-full border border-highlight bg-panel px-3.5 py-1 text-xs font-bold text-brand transition-colors hover:border-brand hover:bg-brand hover:text-brand-fg"
+                            >
+                              Revisión final de publicación
+                            </Link>
+                          )}
+
+                          {art.estado === "CON AVAL PARA PUBLICACIÓN" && (
+                            <Link
+                              to={`${ubicacion.pathname}?detalle=${art.id}`}
+                              onClick={(evento) => evento.stopPropagation()}
+                              className="relative z-20 inline-flex min-h-8 items-center whitespace-nowrap rounded-full border border-black-300 bg-blue-50 px-3.5 py-1 text-xs font-bold text-blue-900 transition-colors hover:bg-blue-100"
+                            >
+                              Ver resultado de publicación
+                            </Link>
+                          )}
                           {art.evaluadores_asignados !== undefined && (
                             <span className="inline-flex w-fit items-center whitespace-nowrap text-xs font-semibold text-muted">
                               {art.evaluadores_asignados}/3 evaluadores
