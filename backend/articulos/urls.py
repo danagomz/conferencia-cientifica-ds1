@@ -18,6 +18,7 @@ from .evaluaciones import AceptarEvaluacionView, EvaluacionesArticuloView
 from .descarga_pdf_version import DescargarPdfVersionView
 from .entrega_final import EntregaFinalView
 from .ejecucion_recordatorios import EjecutarRecordatoriosView
+from .articulos_disponibles_agenda import ArticulosDisponiblesAgendaView
 from .revision_final import RevisionFinalView
 
 urlpatterns = [
@@ -97,5 +98,10 @@ urlpatterns = [
         'recordatorios/ejecutar/',
         EjecutarRecordatoriosView.as_view(),
         name='recordatorios-ejecutar',
+    ),
+    path(
+        'conferencias/<int:id_conferencia>/articulos-disponibles-agenda/',
+        ArticulosDisponiblesAgendaView.as_view(),
+        name='articulos-disponibles-agenda',
     ),
 ]
