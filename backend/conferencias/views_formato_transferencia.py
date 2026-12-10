@@ -1,6 +1,7 @@
 
 from rest_framework import status
 from rest_framework.exceptions import NotFound
+from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from storage3.utils import StorageException
@@ -34,6 +35,7 @@ class FormatoTransferenciaView(APIView):
     """
 
     permission_classes = [EsAdminOComiteOLecturaAutenticada]
+    parser_classes = [MultiPartParser]
 
     def get_conferencia(self, id_conferencia):
         conferencia = Conferencia.objects.filter(
@@ -78,7 +80,7 @@ class FormatoTransferenciaView(APIView):
         try:
             ruta = subir_pdf_formato_transferencia(
                 conferencia.id_conferencia,
-                archivo,
+                archivo.read(),
             )
         except (StorageException, RuntimeError):
             return Response(
