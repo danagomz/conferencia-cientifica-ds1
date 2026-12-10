@@ -45,6 +45,10 @@ class FormatoTransferenciaTests(APITestCase):
         )
 
         self.assertEqual(respuesta.status_code, status.HTTP_201_CREATED)
+        subir_mock.assert_called_once_with(
+            self.conf.id_conferencia,
+            b'%PDF-1.4 contenido de prueba',
+        )
 
         self.conf.refresh_from_db()
         self.assertEqual(
