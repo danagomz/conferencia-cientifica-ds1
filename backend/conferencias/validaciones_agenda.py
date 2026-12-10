@@ -24,7 +24,7 @@ from .models import PresentacionAgenda, SesionAgenda
 MINUTOS_PRESENTACION_LARGA = 45
 
 
-def _minutos(inicio, fin):
+def minutos_entre(inicio, fin):
     return int(
         (datetime.combine(date.min, fin) - datetime.combine(date.min, inicio)).total_seconds() // 60
     )
@@ -60,7 +60,7 @@ def problemas_de_presentacion(presentacion):
         return [f'«{titulo}»: la hora de fin debe ser posterior a la de inicio.']
 
     esperada = duracion_esperada(sesion.id_tipo_presentacion)
-    real = _minutos(presentacion.hora_inicio, presentacion.hora_fin)
+    real = minutos_entre(presentacion.hora_inicio, presentacion.hora_fin)
     if real != esperada:
         problemas.append(f'«{titulo}» dura {real} minutos y debe durar {esperada}.')
 
