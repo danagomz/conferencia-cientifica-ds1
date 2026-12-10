@@ -216,6 +216,64 @@ export async function obtenerConfiguracionConferencia(idConferencia, token) {
   }
 }
 
+export async function consultarFormatoTransferencia(idConferencia, token) {
+  const url = `${RUTA_CONFERENCIAS}${idConferencia}/formato-transferencia/`;
+
+  try {
+    const respuesta = await axios.get(url, opcionesAutenticadas(token));
+    if (typeof respuesta.data?.url !== "string" || !respuesta.data.url) {
+      throw new Error("El servidor devolvió un enlace de formato inválido.");
+    }
+
+    return {
+      disponible: true,
+      nombreArchivo:
+        respuesta.data.nombre_archivo || "formato-transferencia.pdf",
+    };
+  } catch (error) {
+    const datos = error?.response?.data;
+    const mensaje = datos?.detail ?? datos?.mensaje;
+    if (
+      axios.isAxiosError(error) &&
+      error.response?.status === 404 &&
+      String(mensaje) ===
+        "Esta conferencia todavía no tiene un formato de transferencia disponible."
+    ) {
+      return { disponible: false, nombreArchivo: "" };
+    }
+
+    crearErrorConferencia(
+      error,
+      "No se pudo consultar el formato de transferencia.",
+    );
+  }
+}
+
+export async function subirFormatoTransferencia(
+  idConferencia,
+  archivo,
+  token,
+) {
+  if (!archivo) throw new Error("Selecciona el formato de transferencia en PDF.");
+
+  const formulario = new FormData();
+  formulario.append("archivo", archivo);
+
+  try {
+    const respuesta = await axios.post(
+      `${RUTA_CONFERENCIAS}${idConferencia}/formato-transferencia/`,
+      formulario,
+      opcionesAutenticadas(token),
+    );
+    return respuesta.data;
+  } catch (error) {
+    crearErrorConferencia(
+      error,
+      "No se pudo cargar el formato de transferencia.",
+    );
+  }
+}
+
 export async function guardarPlazoConferencia(idConferencia, plazo, token) {
   const base = `${RUTA_CONFERENCIAS}${idConferencia}/plazos/`;
   try {

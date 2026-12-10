@@ -22,6 +22,28 @@ function formatearFecha(valor) {
   });
 }
 
+function mensajePlazoCerrado(plazo) {
+  if (!plazo?.fecha_inicio || !plazo?.fecha_fin) {
+    return "El plazo de entrega final todavía no está configurado.";
+  }
+
+  const inicio = new Date(plazo.fecha_inicio);
+  const fin = new Date(plazo.fecha_fin);
+  const ahora = Date.now();
+
+  if (Number.isNaN(inicio.getTime()) || Number.isNaN(fin.getTime())) {
+    return "No se pudo determinar el periodo de entrega final.";
+  }
+  if (ahora < inicio.getTime()) {
+    return `El plazo de entrega final todavía no se abre. Inicia el ${formatearFecha(plazo.fecha_inicio)}.`;
+  }
+  if (ahora > fin.getTime()) {
+    return `El plazo de entrega final ya finalizó el ${formatearFecha(plazo.fecha_fin)}.`;
+  }
+
+  return "El plazo de entrega final no está abierto en este momento.";
+}
+
 function AvisoEntrega({ aviso, alCerrar }) {
   if (!aviso) return null;
 
@@ -255,8 +277,9 @@ export function EntregaVersionFinal({
     if (!estado?.habilitado || !estado.plazo_entrega_final.abierto) {
       setAviso({
         tipo: "error",
-        mensaje:
-          "El artículo no está habilitado o el plazo de entrega final está cerrado.",
+        mensaje: !estado?.habilitado
+          ? "El artículo no está habilitado para la entrega final."
+          : mensajePlazoCerrado(estado.plazo_entrega_final),
       });
       return;
     }
@@ -342,9 +365,7 @@ export function EntregaVersionFinal({
     motivoDeshabilitado =
       "El artículo aún no está habilitado para la entrega final.";
   } else if (plazo?.abierto === false) {
-    motivoDeshabilitado = plazo.fecha_fin
-      ? `El plazo de entrega final cerró el ${formatearFecha(plazo.fecha_fin)}.`
-      : "El plazo de entrega final está cerrado.";
+    motivoDeshabilitado = mensajePlazoCerrado(plazo);
   } else if (estado && !formatoDisponible) {
     motivoDeshabilitado =
       "No se puede entregar hasta que el formato oficial esté disponible.";

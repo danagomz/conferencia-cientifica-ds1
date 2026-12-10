@@ -2,12 +2,20 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAutenticacion } from "../autenticacion/useAutenticacion";
 import {
+  consultarFormatoTransferencia,
   guardarLineaTematica,
   guardarPlazoConferencia,
   obtenerConferenciasConfigurables,
   obtenerConfiguracionConferencia,
+  subirFormatoTransferencia,
 } from "../autenticacion/solicitudes";
 import { Marca } from "../components/Marca";
+import { IconoPdf } from "../components/IconoPdf";
+import { formatearTamano } from "../articulos/formatearTamano";
+import {
+  TAMANO_MAXIMO_MB,
+  validarArchivoPdf,
+} from "../articulos/validarArchivoPdf";
 
 const ETAPAS = [
   { tipo: "POSTULACION", nombre: "Postulación de artículos" },
@@ -198,11 +206,28 @@ export function ConfiguracionConferencia() {
     useState("");
   const [guardandoPlazos, establecerGuardandoPlazos] = useState(false);
   const [guardandoLinea, establecerGuardandoLinea] = useState(false);
+  const [estadoFormato, establecerEstadoFormato] = useState({
+    idConferencia: "",
+    intento: -1,
+    cargando: false,
+    disponible: false,
+    nombreArchivo: "",
+    error: "",
+  });
+  const [intentoFormato, establecerIntentoFormato] = useState(0);
+  const [archivoFormato, establecerArchivoFormato] = useState(null);
+  const [errorArchivoFormato, establecerErrorArchivoFormato] = useState("");
+  const [validandoFormato, establecerValidandoFormato] = useState(false);
+  const [subiendoFormato, establecerSubiendoFormato] = useState(false);
+  const [mensajeFormato, establecerMensajeFormato] = useState("");
+  const [tipoMensajeFormato, establecerTipoMensajeFormato] = useState("");
   const [mensajeError, establecerMensajeError] = useState("");
   const [mensajeExito, establecerMensajeExito] = useState("");
   const [erroresPlazos, establecerErroresPlazos] = useState({});
   const [erroresLineas, establecerErroresLineas] = useState({});
   const alertaRef = useRef(null);
+  const entradaFormatoRef = useRef(null);
+  const validacionFormatoRef = useRef(0);
 
   const conferenciaSeleccionada = useMemo(
     () =>
@@ -214,6 +239,11 @@ export function ConfiguracionConferencia() {
   const cargandoConfiguracion =
     Boolean(idSeleccionado) && idConfiguracionCargada !== idSeleccionado;
   const cargando = cargandoConferencias || cargandoConfiguracion;
+  const cargandoFormato =
+    Boolean(idSeleccionado) &&
+    (estadoFormato.idConferencia !== idSeleccionado ||
+      estadoFormato.intento !== intentoFormato ||
+      estadoFormato.cargando);
 
   useEffect(() => {
     if (!mensajeError || !alertaRef.current) return;
@@ -260,6 +290,40 @@ export function ConfiguracionConferencia() {
     };
   }, [idSeleccionado, sesion.tokenAcceso]);
 
+  useEffect(() => {
+    if (!idSeleccionado) return undefined;
+
+    let vigente = true;
+    consultarFormatoTransferencia(idSeleccionado, sesion.tokenAcceso)
+      .then((estado) => {
+        if (vigente) {
+          establecerEstadoFormato({
+            idConferencia: idSeleccionado,
+            intento: intentoFormato,
+            cargando: false,
+            ...estado,
+            error: "",
+          });
+        }
+      })
+      .catch((errorCarga) => {
+        if (vigente) {
+          establecerEstadoFormato({
+            idConferencia: idSeleccionado,
+            intento: intentoFormato,
+            cargando: false,
+            disponible: false,
+            nombreArchivo: "",
+            error: errorCarga.message,
+          });
+        }
+      });
+
+    return () => {
+      vigente = false;
+    };
+  }, [idSeleccionado, intentoFormato, sesion.tokenAcceso]);
+
   function actualizarPlazo(indice, campoPlazo, valor) {
     establecerPlazos((actuales) =>
       actuales.map((plazo, indicePlazo) =>
@@ -272,14 +336,88 @@ export function ConfiguracionConferencia() {
   }
 
   function cambiarConferencia(id) {
+    validacionFormatoRef.current += 1;
     establecerPlazos(plazosIniciales([]));
     establecerLineas([]);
     establecerIdConfiguracionCargada("");
+    establecerArchivoFormato(null);
+    establecerErrorArchivoFormato("");
+    establecerValidandoFormato(false);
+    establecerMensajeFormato("");
+    establecerTipoMensajeFormato("");
     establecerMensajeError("");
     establecerMensajeExito("");
     establecerErroresPlazos({});
     establecerErroresLineas({});
     establecerIdSeleccionado(id);
+    if (entradaFormatoRef.current) entradaFormatoRef.current.value = "";
+  }
+
+  async function seleccionarFormato(evento) {
+    const archivo = evento.target.files?.[0] ?? null;
+    if (!archivo) return;
+
+    validacionFormatoRef.current += 1;
+    const validacionActual = validacionFormatoRef.current;
+    establecerArchivoFormato(null);
+    establecerErrorArchivoFormato("");
+    establecerMensajeFormato("");
+    establecerValidandoFormato(true);
+
+    const error = await validarArchivoPdf(archivo);
+    if (validacionActual !== validacionFormatoRef.current) return;
+    establecerValidandoFormato(false);
+
+    if (error) {
+      evento.target.value = "";
+      establecerErrorArchivoFormato(error);
+      return;
+    }
+
+    establecerArchivoFormato(archivo);
+  }
+
+  async function guardarFormato(evento) {
+    evento.preventDefault();
+    if (subiendoFormato || validandoFormato) return;
+    if (!archivoFormato) {
+      establecerErrorArchivoFormato(
+        "Selecciona el formato de transferencia en PDF.",
+      );
+      return;
+    }
+
+    establecerSubiendoFormato(true);
+    establecerMensajeFormato("");
+    establecerTipoMensajeFormato("");
+    try {
+      const resultado = await subirFormatoTransferencia(
+        idSeleccionado,
+        archivoFormato,
+        sesion.tokenAcceso,
+      );
+      establecerEstadoFormato({
+        idConferencia: idSeleccionado,
+        intento: intentoFormato,
+        cargando: false,
+        disponible: true,
+        nombreArchivo: resultado.nombre_archivo || archivoFormato.name,
+        error: "",
+      });
+      establecerMensajeFormato(
+        resultado.mensaje ||
+          "El formato quedó disponible para las entregas finales.",
+      );
+      establecerTipoMensajeFormato("exito");
+      establecerArchivoFormato(null);
+      establecerErrorArchivoFormato("");
+      if (entradaFormatoRef.current) entradaFormatoRef.current.value = "";
+    } catch (errorCarga) {
+      establecerMensajeFormato(errorCarga.message);
+      establecerTipoMensajeFormato("error");
+    } finally {
+      establecerSubiendoFormato(false);
+    }
   }
 
   async function guardarPlazos(evento) {
@@ -554,6 +692,160 @@ export function ConfiguracionConferencia() {
                 </p>
               )}
             </section>
+
+            {idSeleccionado && (
+              <section
+                aria-labelledby="titulo-formato-transferencia"
+                className="mt-6 rounded-2xl border border-line bg-panel p-5 shadow-sm sm:p-7"
+              >
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-highlight">
+                  Documentos de publicación
+                </p>
+                <h2
+                  id="titulo-formato-transferencia"
+                  className="mt-1 font-display text-2xl font-bold"
+                >
+                  Formato de transferencia de derechos
+                </h2>
+                <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted">
+                  Carga aquí el formato oficial que deben completar y firmar los
+                  autores antes de entregar la versión final.
+                </p>
+
+                {cargandoFormato ? (
+                  <p role="status" className="mt-4 text-sm text-muted">
+                    Consultando el formato de esta conferencia…
+                  </p>
+                ) : estadoFormato.error ? (
+                  <div
+                    role="alert"
+                    className="mt-4 flex flex-wrap items-center justify-between gap-3 border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
+                  >
+                    <p>{estadoFormato.error}</p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        establecerIntentoFormato((actual) => actual + 1)
+                      }
+                      className="rounded-full border border-red-300 px-4 py-2 text-xs font-semibold transition-colors hover:bg-red-100"
+                    >
+                      Reintentar consulta
+                    </button>
+                  </div>
+                ) : estadoFormato.disponible ? (
+                  <p
+                    role="status"
+                    className="mt-4 border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+                  >
+                    Formato oficial disponible:{" "}
+                    <span className="font-semibold">
+                      {estadoFormato.nombreArchivo}
+                    </span>
+                    . Puedes reemplazarlo con una nueva versión.
+                  </p>
+                ) : (
+                  <p
+                    role="status"
+                    className="mt-4 border border-pending-line bg-pending px-4 py-3 text-sm text-pending-fg"
+                  >
+                    Aún no se ha cargado un formato oficial. La entrega de
+                    documentos finales estará bloqueada para los autores hasta
+                    que se cargue.
+                  </p>
+                )}
+
+                <form
+                  onSubmit={guardarFormato}
+                  className="mt-5 grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"
+                >
+                  <div>
+                    <label
+                      htmlFor="archivo-formato-transferencia"
+                      className={etiqueta}
+                    >
+                      Archivo PDF del formato oficial
+                    </label>
+                    <input
+                      ref={entradaFormatoRef}
+                      id="archivo-formato-transferencia"
+                      type="file"
+                      accept="application/pdf,.pdf"
+                      required
+                      onChange={seleccionarFormato}
+                      disabled={
+                        cargandoFormato ||
+                        validandoFormato ||
+                        subiendoFormato
+                      }
+                      aria-invalid={Boolean(errorArchivoFormato)}
+                      aria-describedby="ayuda-formato-transferencia"
+                      className="file-input file-input-bordered mt-2 h-12 w-full rounded-none border border-[#A8B4BA] bg-panel text-sm text-fg transition-colors hover:border-[#788C96] focus:border-highlight disabled:cursor-not-allowed disabled:opacity-60 file:mr-3 file:h-full file:rounded-none file:border-line file:bg-page file:px-3 file:text-xs file:font-semibold file:text-fg"
+                    />
+                    <p
+                      id="ayuda-formato-transferencia"
+                      className="mt-2 text-xs text-muted"
+                    >
+                      Solo PDF · máximo {TAMANO_MAXIMO_MB} MB.
+                    </p>
+                    {validandoFormato && (
+                      <p role="status" className="mt-2 text-xs text-muted">
+                        Revisando el archivo…
+                      </p>
+                    )}
+                    {archivoFormato && (
+                      <div className="mt-3 flex items-center gap-2 text-xs text-muted">
+                        <IconoPdf />
+                        <span
+                          title={archivoFormato.name}
+                          className="min-w-0 truncate font-semibold"
+                        >
+                          {archivoFormato.name}
+                        </span>
+                        <span className="shrink-0">
+                          {formatearTamano(archivoFormato.size)}
+                        </span>
+                      </div>
+                    )}
+                    {errorArchivoFormato && (
+                      <p
+                        role="alert"
+                        className="mt-2 text-sm font-medium text-red-700"
+                      >
+                        {errorArchivoFormato}
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={
+                      cargandoFormato ||
+                      validandoFormato ||
+                      subiendoFormato
+                    }
+                    className="btn min-h-11 rounded-full border-brand bg-brand px-6 font-semibold text-brand-fg transition-colors hover:border-brand-hover hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {subiendoFormato
+                      ? "Cargando formato…"
+                      : estadoFormato.disponible
+                        ? "Actualizar formato"
+                        : "Cargar formato"}
+                  </button>
+                </form>
+
+                {mensajeFormato && (
+                  <p
+                    role={tipoMensajeFormato === "error" ? "alert" : "status"}
+                    className={`mt-4 border px-4 py-3 text-sm ${
+                      tipoMensajeFormato === "error"
+                        ? "border-red-200 bg-red-50 text-red-900"
+                        : "border-emerald-200 bg-emerald-50 text-emerald-900"
+                    }`}
+                  >
+                    {mensajeFormato}
+                  </p>
+                )}
+              </section>
+            )}
 
             {cargandoConfiguracion ? (
               <p
