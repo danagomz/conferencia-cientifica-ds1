@@ -21,6 +21,7 @@ from .models import (
 from .servicio_generacion_agenda import (
     AgendaPublicadaError,
     generar_propuesta_agenda,
+    _obtener_espacios,
 )
 from .tests_lineas import crear_conferencia, usuario_con_rol
 
@@ -393,4 +394,50 @@ class GenerarAgendaTests(APITestCase):
         self.assertEqual(
             presentacion.id_articulo_id,
             articulo_uno.id_articulo,
+        )
+
+    def test_presentacion_larga_dura_45_minutos(self):
+        self.tipo.es_presentacion_larga = True
+        self.tipo.duracion_minutos = 30
+        self.tipo.save()
+
+        espacios = _obtener_espacios(self.sesion)
+
+        self.assertEqual(
+            espacios[0],
+            (time(9, 0), time(9, 45)),
+        )
+
+    def test_presentacion_estandar_respeta_duracion_configurada(self):
+        self.tipo.es_presentacion_larga = False
+        self.tipo.duracion_minutos = 30
+        self.tipo.save()
+
+        espacios = _obtener_espacios(self.sesion)
+
+        self.assertEqual(
+            espacios[0],
+            (time(9, 0), time(9, 30)),
+        )
+
+    def test_presentacion_larga_respeta_descansos(self):
+        self.tipo.es_presentacion_larga = True
+        self.tipo.duracion_minutos = 30
+        self.tipo.save()
+
+        self.sesion.hora_fin = time(11, 0)
+        self.sesion.save(update_fields=['hora_fin'])
+
+        DescansoAgenda.objects.create(
+            id_dia=self.dia,
+            nombre='Receso',
+            hora_inicio=time(9, 30),
+            hora_fin=time(10, 0),
+        )
+
+        espacios = _obtener_espacios(self.sesion)
+
+        self.assertEqual(
+            espacios,
+            [(time(10, 0), time(10, 45))],
         )

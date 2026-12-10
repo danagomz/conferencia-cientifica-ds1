@@ -228,6 +228,7 @@ class TipoPresentacionAgenda(models.Model):
 
     nombre = models.CharField(max_length=100)
     duracion_minutos = models.PositiveSmallIntegerField()
+    es_presentacion_larga = models.BooleanField(default=False)
     descripcion = models.TextField(blank=True)
     habilitado = models.BooleanField(default=True)
 
@@ -244,6 +245,7 @@ class TipoPresentacionAgenda(models.Model):
 
     def __str__(self):
         return f"{self.nombre} ({self.duracion_minutos} min)"
+
 
 
 class SesionAgenda(models.Model):

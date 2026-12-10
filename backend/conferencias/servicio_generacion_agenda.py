@@ -25,9 +25,14 @@ def _obtener_espacios(sesion):
     """
     inicio = _a_datetime(sesion.hora_inicio)
     fin = _a_datetime(sesion.hora_fin)
-    duracion = timedelta(
-        minutes=sesion.id_tipo_presentacion.duracion_minutos
+
+    minutos = (
+        45
+        if sesion.id_tipo_presentacion.es_presentacion_larga
+        else sesion.id_tipo_presentacion.duracion_minutos
     )
+
+    duracion = timedelta(minutes=minutos)
 
     descansos = [
         (_a_datetime(d.hora_inicio), _a_datetime(d.hora_fin))
