@@ -26,6 +26,7 @@ import { EvaluacionArticulo } from "./pages/evaluadores/EvaluacionArticulo";
 import { RevisionEvaluaciones } from "./pages/comite/RevisionEvaluaciones";
 import { ConsultaAvalesComite } from "./pages/comite/ConsultaAvalesComite";
 import { RetroalimentacionArticulo } from "./pages/articulos/RetroalimentacionArticulo";
+import { RevisionFinalArticulo } from "./pages/comite/RevisionFinalArticulo";
 
 const EditarUsuario = lazy(() =>
   import("./pages/EditarUsuario").then(({ EditarUsuario: pagina }) => ({
@@ -306,6 +307,14 @@ function Aplicacion() {
                 element={<PaginaSoloRol rol={rol} />}
               />
             ))}
+            <Route
+              path="/comite/articulos/:idArticulo/revision-final"
+              element={
+                <PaginaSoloComite>
+                  <RevisionFinalArticulo />
+                </PaginaSoloComite>
+              }
+            />
           </Route>
 
           <Route path="*" element={<RedireccionInicial />} />
