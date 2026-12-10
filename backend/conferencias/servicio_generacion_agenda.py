@@ -59,6 +59,53 @@ def _obtener_espacios(sesion):
 
     return espacios
 
+def _obtener_identificadores_autores(articulo):
+    """
+    Obtiene identificadores de todos los autores del artículo.
+    Usa el usuario y el correo para reconocer autores repetidos.
+    """
+    identificadores = set()
+
+    for autor in articulo.autores.all():
+        if autor.id_usuario_id:
+            identificadores.add(('usuario', autor.id_usuario_id))
+
+        correo = (autor.email or '').strip().lower()
+
+        if correo:
+            identificadores.add(('email', correo))
+
+    return identificadores
+
+
+def _tiene_conflicto_autores(
+    sesion,
+    hora_inicio,
+    hora_fin,
+    identificadores_autores,
+    autores_programados,
+):
+
+    """
+    Comprueba si algún autor ya tiene una presentación
+    que se cruce con el horario propuesto.
+    """
+    for programacion in autores_programados:
+        if programacion['id_dia'] != sesion.id_dia_id:
+            continue
+
+        hay_cruce_horario = (
+            hora_inicio < programacion['hora_fin']
+            and hora_fin > programacion['hora_inicio']
+        )
+
+        if not hay_cruce_horario:
+            continue
+
+        if identificadores_autores & programacion['autores']:
+            return True
+
+    return False
 
 @transaction.atomic
 def generar_propuesta_agenda(id_conferencia):
@@ -143,16 +190,39 @@ def generar_propuesta_agenda(id_conferencia):
     orden_por_sesion = defaultdict(int)
     presentaciones = []
     articulos_asignados = []
+    autores_programados = []
 
-    # Distribuye cada artículo en un espacio de su misma línea.
+    # Distribuye artículos evitando cruces de autores.
     for espacio in espacios_disponibles:
         sesion = espacio['sesion']
         articulos_linea = articulos_por_linea[sesion.id_linea_id]
 
-        if not articulos_linea:
+        indice_compatible = None
+        autores_articulo = None
+
+        for indice, articulo in enumerate(articulos_linea):
+            identificadores = _obtener_identificadores_autores(
+                articulo
+            )
+
+            tiene_conflicto = _tiene_conflicto_autores(
+                sesion,
+                espacio['hora_inicio'],
+                espacio['hora_fin'],
+                identificadores,
+                autores_programados,
+            )
+
+            if not tiene_conflicto:
+                indice_compatible = indice
+                autores_articulo = identificadores
+                break
+
+        if indice_compatible is None:
             continue
 
-        articulo = articulos_linea.pop(0)
+        articulo = articulos_linea.pop(indice_compatible)
+
         orden_por_sesion[sesion.id_sesion] += 1
 
         presentaciones.append(
@@ -166,6 +236,13 @@ def generar_propuesta_agenda(id_conferencia):
         )
 
         articulos_asignados.append(articulo)
+
+        autores_programados.append({
+            'id_dia': sesion.id_dia_id,
+            'hora_inicio': espacio['hora_inicio'],
+            'hora_fin': espacio['hora_fin'],
+            'autores': autores_articulo,
+        })
 
     PresentacionAgenda.objects.bulk_create(presentaciones)
 

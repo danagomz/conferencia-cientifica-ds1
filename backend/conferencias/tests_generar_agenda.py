@@ -7,6 +7,7 @@ from articulos.estado_aval import ESTADO_CON_AVAL_PRESENTACION
 from articulos.models import Articulo
 from articulos.tests_consulta import crear_articulo
 
+
 from .models import (
     Conferencia,
     LineaTematica,
@@ -86,16 +87,50 @@ class GenerarAgendaTests(APITestCase):
             estado=ESTADO_CON_AVAL_PRESENTACION,
         )
 
+    def agregar_coautor(self, articulo, usuario, email):
+        from articulos.models import AutorArticulo
+
+        return AutorArticulo.objects.create(
+            id_articulo=articulo,
+            id_usuario=usuario,
+            nombres='Carlos',
+            apellidos='Gómez',
+            email=email,
+            institucion='Univalle',
+            orden_autoria=2,
+            es_responsable=False,
+        )
+
     def test_distribuye_articulos_en_sesiones_paralelas(self):
         segunda_sala = SalaAgenda.objects.create(
             id_conferencia=self.conferencia,
             nombre='Sala secundaria',
             capacidad=80,
         )
-        segunda_sesion = self.crear_sesion(sala=segunda_sala)
+        segunda_sesion = self.crear_sesion(
+            sala=segunda_sala,
+            fin=time(9, 30),
+        )
+
+        self.sesion.hora_fin = time(9, 30)
+        self.sesion.save(update_fields=['hora_fin'])
+
+        segundo_autor = usuario_con_rol(
+            'segundo_autor@x.co',
+            'AUTOR',
+        )
 
         articulo_uno = self.crear_articulo('Artículo uno')
-        articulo_dos = self.crear_articulo('Artículo dos')
+
+        articulo_dos = crear_articulo(
+            self.conferencia,
+            self.linea,
+            segundo_autor,
+            titulo='Artículo dos',
+            estado=ESTADO_CON_AVAL_PRESENTACION,
+        )
+
+        articulo_dos.autores.update(email='carlos@x.co')
 
         resultado = generar_propuesta_agenda(
             self.conferencia.id_conferencia
@@ -253,3 +288,109 @@ class GenerarAgendaTests(APITestCase):
 
         self.assertEqual(respuesta.status_code, 409)
         self.assertIn('error', respuesta.data)
+
+    def test_mismo_autor_no_se_programa_en_salas_simultaneas(self):
+        segunda_sala = SalaAgenda.objects.create(
+            id_conferencia=self.conferencia,
+            nombre='Sala secundaria',
+            capacidad=80,
+        )
+
+        self.crear_sesion(
+            sala=segunda_sala,
+            fin=time(9, 30),
+        )
+
+        self.sesion.hora_fin = time(9, 30)
+        self.sesion.save(update_fields=['hora_fin'])
+
+        articulo_uno = self.crear_articulo('Artículo uno')
+        articulo_dos = self.crear_articulo('Artículo dos')
+
+
+        resultado = generar_propuesta_agenda(
+            self.conferencia.id_conferencia
+        )
+
+        self.assertEqual(resultado['total_asignados'], 1)
+        self.assertEqual(resultado['total_pendientes'], 1)
+
+    def test_autores_diferentes_pueden_presentar_simultaneamente(self):
+        segundo_autor = usuario_con_rol(
+            'segundo_autor@x.co',
+            'AUTOR',
+        )
+
+        segunda_sala = SalaAgenda.objects.create(
+            id_conferencia=self.conferencia,
+            nombre='Sala secundaria',
+            capacidad=80,
+        )
+        self.crear_sesion(sala=segunda_sala)
+
+        self.crear_articulo('Artículo uno')
+        crear_articulo(
+            self.conferencia,
+            self.linea,
+            segundo_autor,
+            titulo='Artículo dos',
+            estado=ESTADO_CON_AVAL_PRESENTACION,
+        )
+
+        resultado = generar_propuesta_agenda(
+            self.conferencia.id_conferencia
+        )
+
+        self.assertEqual(resultado['total_asignados'], 2)
+
+    def test_coautor_compartido_no_se_programa_simultaneamente(self):
+        segundo_autor = usuario_con_rol(
+            'segundo_autor@x.co',
+            'AUTOR',
+        )
+
+        segunda_sala = SalaAgenda.objects.create(
+            id_conferencia=self.conferencia,
+            nombre='Sala secundaria',
+            capacidad=80,
+        )
+        self.crear_sesion(
+            sala=segunda_sala,
+            fin=time(9, 30),
+        )
+
+        self.sesion.hora_fin = time(9, 30)
+        self.sesion.save(update_fields=['hora_fin'])
+
+        articulo_uno = self.crear_articulo('Artículo uno')
+
+        articulo_dos = crear_articulo(
+            self.conferencia,
+            self.linea,
+            segundo_autor,
+            titulo='Artículo dos',
+            estado=ESTADO_CON_AVAL_PRESENTACION,
+        )
+        articulo_dos.autores.filter(
+            es_responsable=True
+        ).update(email='carlos@x.co')
+
+        self.agregar_coautor(
+            articulo_dos,
+            self.autor,
+            'ana@x.co',
+        )
+
+        resultado = generar_propuesta_agenda(
+            self.conferencia.id_conferencia
+        )
+
+        self.assertEqual(resultado['total_asignados'], 1)
+        self.assertEqual(resultado['total_pendientes'], 1)
+
+        presentacion = PresentacionAgenda.objects.get()
+
+        self.assertEqual(
+            presentacion.id_articulo_id,
+            articulo_uno.id_articulo,
+        )
