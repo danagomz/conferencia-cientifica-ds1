@@ -216,6 +216,50 @@ export async function obtenerConfiguracionConferencia(idConferencia, token) {
   }
 }
 
+export async function generarPropuestaAgenda(idConferencia, token) {
+  const url = `${RUTA_CONFERENCIAS}${idConferencia}/generar-agenda/`;
+
+  try {
+    const respuesta = await axios.post(url, {}, opcionesAutenticadas(token));
+    return respuesta.data;
+  } catch (error) {
+    crearErrorConferencia(error, "No se pudo generar la propuesta de agenda.");
+  }
+}
+
+export async function consultarAgenda(idConferencia, token) {
+  const url = `${RUTA_CONFERENCIAS}${idConferencia}/agenda/`;
+  try {
+    const respuesta = await axios.get(url, opcionesAutenticadas(token));
+    if (
+      !Array.isArray(respuesta.data?.dias) ||
+      !Array.isArray(respuesta.data?.articulos_pendientes) ||
+      !Array.isArray(respuesta.data?.problemas)
+    ) {
+      throw new Error(
+        "El servidor no devolvió el detalle esperado de la agenda.",
+      );
+    }
+    return respuesta.data;
+  } catch (error) {
+    crearErrorConferencia(
+      error,
+      "No se pudo consultar la agenda de la conferencia.",
+    );
+  }
+}
+
+export async function publicarAgenda(idConferencia, token) {
+  const url = `${RUTA_CONFERENCIAS}${idConferencia}/publicar-agenda/`;
+
+  try {
+    const respuesta = await axios.post(url, {}, opcionesAutenticadas(token));
+    return respuesta.data;
+  } catch (error) {
+    crearErrorConferencia(error, "No se pudo aprobar y publicar la agenda.");
+  }
+}
+
 export async function consultarFormatoTransferencia(idConferencia, token) {
   const url = `${RUTA_CONFERENCIAS}${idConferencia}/formato-transferencia/`;
 
@@ -249,12 +293,9 @@ export async function consultarFormatoTransferencia(idConferencia, token) {
   }
 }
 
-export async function subirFormatoTransferencia(
-  idConferencia,
-  archivo,
-  token,
-) {
-  if (!archivo) throw new Error("Selecciona el formato de transferencia en PDF.");
+export async function subirFormatoTransferencia(idConferencia, archivo, token) {
+  if (!archivo)
+    throw new Error("Selecciona el formato de transferencia en PDF.");
 
   const formulario = new FormData();
   formulario.append("archivo", archivo);
@@ -758,8 +799,7 @@ function crearErrorEdicionUsuario(error, operacion) {
   const estado = error.response?.status;
   const datos = error.response?.data;
 
-  const { erroresCampo, erroresGenerales } =
-    extraerErroresCrearUsuario(datos);
+  const { erroresCampo, erroresGenerales } = extraerErroresCrearUsuario(datos);
 
   traducirErroresEdicion(erroresCampo);
   traducirErroresEdicion(erroresGenerales);
@@ -770,8 +810,7 @@ function crearErrorEdicionUsuario(error, operacion) {
     mensaje =
       "No fue posible conectarse al servidor. Comprueba tu conexión e inténtalo nuevamente.";
   } else if (estado === 401) {
-    mensaje =
-      "Tu sesión no es válida o ha vencido. Inicia sesión nuevamente.";
+    mensaje = "Tu sesión no es válida o ha vencido. Inicia sesión nuevamente.";
   } else if (estado === 403) {
     mensaje = `No tienes permisos para ${operacion}.`;
   } else if (estado === 404) {
@@ -815,11 +854,7 @@ function traducirErroresEdicion(errores) {
   }
 }
 
-export async function obtenerUsuarioPorId({
-  id,
-  token,
-  rolActivo,
-}) {
+export async function obtenerUsuarioPorId({ id, token, rolActivo }) {
   if (!id) {
     throw new Error("No se indicó el usuario que se desea consultar.");
   }
@@ -896,8 +931,7 @@ export async function actualizarUsuario({
     idUsuarioSesion !== null &&
     String(id) !== String(idUsuarioSesion);
 
-  const puedeAsignarRoles =
-    ["ADMIN", "COMITE"].includes(rolActivo);
+  const puedeAsignarRoles = ["ADMIN", "COMITE"].includes(rolActivo);
 
   /*
    * CA-028:
@@ -908,11 +942,7 @@ export async function actualizarUsuario({
    * Si se edita la cuenta propia, roles no se agrega
    * al objeto enviado mediante PATCH.
    */
-  if (
-    editaOtraCuenta &&
-    puedeAsignarRoles &&
-    Array.isArray(roles)
-  ) {
+  if (editaOtraCuenta && puedeAsignarRoles && Array.isArray(roles)) {
     datosActualizacion.roles = roles;
   }
 
