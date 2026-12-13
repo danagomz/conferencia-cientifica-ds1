@@ -6,6 +6,7 @@ from .views_plazos import PlazoDetailView, PlazoListCreateView
 from .generar_agenda import GenerarAgendaView
 from .publicar_agenda import PublicarAgendaView
 from .views_formato_transferencia import FormatoTransferenciaView
+from .views_agenda import ConsultarAgendaEdicionView
 
 urlpatterns = [
     path(
@@ -52,5 +53,10 @@ urlpatterns = [
         'conferencias/<int:id_conferencia>/formato-transferencia/',
         FormatoTransferenciaView.as_view(),
         name='formato-transferencia'
+    ),
+    path(
+        'conferencias/<int:id_conferencia>/agenda/edicion/',
+        ConsultarAgendaEdicionView.as_view(),
+        name='consultar-agenda-edicion',
     ),
 ]
