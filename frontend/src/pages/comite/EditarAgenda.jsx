@@ -10,7 +10,8 @@ import { Marca } from "../../components/Marca";
 import { AgendaEditable } from "../../components/agenda/AgendaEditable";
 import { ResumenPresentacion } from "../../components/agenda/ResumenPresentacion";
 import { MensajesAgenda } from "../../components/agenda/MensajesAgenda";
-import { mensajeDeError } from "../../agenda/mensajes";
+import { mensajeDeError, mensajeGuardadoExitoso } from "../../agenda/mensajes";
+import { PanelArticuloPresentacion } from "../../components/agenda/PanelArticuloPresentacion";
 
 export function EditarAgenda() {
   const { sesion } = useAutenticacion();
@@ -20,8 +21,10 @@ export function EditarAgenda() {
   const [resultadoAgenda, setResultadoAgenda] = useState(null);
   const [seleccionadaId, setSeleccionadaId] = useState(null);
   const [mensajes, setMensajes] = useState([]);
+  const [versionAgenda, setVersionAgenda] = useState(0);
+  const [idsModificadas, setIdsModificadas] = useState([]);
 
-  const claveAgenda = idConferencia;
+  const claveAgenda = idConferencia ? `${idConferencia}:${versionAgenda}` : "";
 
   useEffect(() => {
     let vigente = true;
@@ -54,13 +57,24 @@ export function EditarAgenda() {
     };
   }, [claveAgenda, idConferencia, sesion.tokenAcceso]);
 
-  const agendaActual = resultadoAgenda?.clave === claveAgenda ? resultadoAgenda : null;
-  const cargandoAgenda = Boolean(claveAgenda) && !agendaActual;
-  const agenda = agendaActual?.datos ?? null;
+  // Mientras se recarga tras un guardado se sigue mostrando la última agenda cargada.
+  const cargandoAgenda = Boolean(claveAgenda) && resultadoAgenda?.clave !== claveAgenda;
+  const agenda = resultadoAgenda?.datos ?? null;
   const contexto = useMemo(
     () => buscarPresentacion(agenda, seleccionadaId),
     [agenda, seleccionadaId],
   );
+
+  // CA-171 y CA-173: cada cambio se guarda en el backend; luego se recarga la agenda vigente.
+  async function alGuardarCambio(idPresentacion, descripcion) {
+    setMensajes([mensajeGuardadoExitoso(descripcion)]);
+    setIdsModificadas((ids) => (ids.includes(idPresentacion) ? ids : [...ids, idPresentacion]));
+    setVersionAgenda((v) => v + 1);
+  }
+
+  function alFallarCambio(error, accion) {
+    setMensajes([mensajeDeError(error, accion)]);
+  }
 
   return (
     <div className="min-h-dvh bg-page font-sans text-fg">
@@ -100,7 +114,9 @@ export function EditarAgenda() {
             value={idConferencia}
             onChange={(evento) => {
               setIdConferencia(evento.target.value);
+              setResultadoAgenda(null);
               setSeleccionadaId(null);
+              setIdsModificadas([]);
             }}
             disabled={cargandoConferencias || conferencias.length === 0}
             className={CAMPO}
@@ -121,9 +137,9 @@ export function EditarAgenda() {
             Cargando la agenda vigente…
           </p>
         )}
-        {agendaActual?.error && (
+        {resultadoAgenda?.error && (
           <p role="alert" className="mt-8 text-sm text-red-700">
-            {agendaActual.error}
+            {resultadoAgenda.error}
           </p>
         )}
 
@@ -164,6 +180,7 @@ export function EditarAgenda() {
                 <AgendaEditable
                   agenda={agenda}
                   seleccionadaId={seleccionadaId}
+                  idsModificadas={idsModificadas}
                   alSeleccionar={setSeleccionadaId}
                 />
               </div>
@@ -171,6 +188,16 @@ export function EditarAgenda() {
 
             <div className="space-y-6 lg:sticky lg:top-6">
               <ResumenPresentacion contexto={contexto} />
+              {contexto && (
+                <PanelArticuloPresentacion
+                  key={`articulo-${contexto.presentacion.id_presentacion}-${contexto.presentacion.articulo.id_articulo}`}
+                  idConferencia={idConferencia}
+                  token={sesion.tokenAcceso}
+                  presentacion={contexto.presentacion}
+                  alGuardar={alGuardarCambio}
+                  alFallar={alFallarCambio}
+                />
+              )}
             </div>
           </div>
         )}
