@@ -9,15 +9,17 @@ import { CAMPO, ETIQUETA } from "../../agenda/estilos";
 import { Marca } from "../../components/Marca";
 import { AgendaEditable } from "../../components/agenda/AgendaEditable";
 import { ResumenPresentacion } from "../../components/agenda/ResumenPresentacion";
+import { MensajesAgenda } from "../../components/agenda/MensajesAgenda";
+import { mensajeDeError } from "../../agenda/mensajes";
 
 export function EditarAgenda() {
   const { sesion } = useAutenticacion();
   const [conferencias, setConferencias] = useState([]);
   const [idConferencia, setIdConferencia] = useState("");
   const [cargandoConferencias, setCargandoConferencias] = useState(true);
-  const [errorConferencias, setErrorConferencias] = useState("");
   const [resultadoAgenda, setResultadoAgenda] = useState(null);
   const [seleccionadaId, setSeleccionadaId] = useState(null);
+  const [mensajes, setMensajes] = useState([]);
 
   const claveAgenda = idConferencia;
 
@@ -29,7 +31,9 @@ export function EditarAgenda() {
         setConferencias(datos);
         setIdConferencia(String(datos[0]?.id_conferencia ?? ""));
       })
-      .catch((error) => vigente && setErrorConferencias(error.message))
+      .catch((error) => {
+        if (vigente) setMensajes((m) => [mensajeDeError(error, "cargar las conferencias"), ...m]);
+      })
       .finally(() => vigente && setCargandoConferencias(false));
     return () => {
       vigente = false;
@@ -110,11 +114,6 @@ export function EditarAgenda() {
               </option>
             ))}
           </select>
-          {errorConferencias && (
-            <p role="alert" className="mt-2 text-sm text-red-700">
-              {errorConferencias}
-            </p>
-          )}
         </div>
 
         {cargandoAgenda && (
@@ -127,6 +126,11 @@ export function EditarAgenda() {
             {agendaActual.error}
           </p>
         )}
+
+        <MensajesAgenda
+          mensajes={mensajes}
+          alCerrar={(id) => setMensajes((actuales) => actuales.filter((m) => m.id !== id))}
+        />
 
         {agenda && (
           <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.65fr)]">
