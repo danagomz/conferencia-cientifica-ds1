@@ -326,6 +326,14 @@ export function AgendaEvento() {
             <span className="hidden text-muted sm:inline">
               {sesion.usuario.nombre}
             </span>
+            {sesion.rolActivo === "COMITE" && (
+              <Link
+                to="/gestion/agenda/editar"
+                className="rounded-full border border-line px-4 py-2 font-semibold transition hover:bg-soft"
+              >
+                Editar agenda
+              </Link>
+            )}
             <Link
               to={rutaPanel}
               className="rounded-full border border-line px-4 py-2 font-semibold transition hover:bg-soft"
