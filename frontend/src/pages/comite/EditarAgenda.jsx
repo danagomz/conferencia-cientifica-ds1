@@ -12,6 +12,7 @@ import { ResumenPresentacion } from "../../components/agenda/ResumenPresentacion
 import { MensajesAgenda } from "../../components/agenda/MensajesAgenda";
 import { mensajeDeError, mensajeGuardadoExitoso } from "../../agenda/mensajes";
 import { PanelArticuloPresentacion } from "../../components/agenda/PanelArticuloPresentacion";
+import { PanelUbicacionPresentacion } from "../../components/agenda/PanelUbicacionPresentacion";
 
 export function EditarAgenda() {
   const { sesion } = useAutenticacion();
@@ -188,6 +189,17 @@ export function EditarAgenda() {
 
             <div className="space-y-6 lg:sticky lg:top-6">
               <ResumenPresentacion contexto={contexto} />
+              {contexto && (
+                <PanelUbicacionPresentacion
+                  key={`ubicacion-${contexto.presentacion.id_presentacion}-${contexto.sesion.id_sesion}-${contexto.presentacion.hora_inicio}`}
+                  agenda={agenda}
+                  idConferencia={idConferencia}
+                  token={sesion.tokenAcceso}
+                  contexto={contexto}
+                  alGuardar={alGuardarCambio}
+                  alFallar={alFallarCambio}
+                />
+              )}
               {contexto && (
                 <PanelArticuloPresentacion
                   key={`articulo-${contexto.presentacion.id_presentacion}-${contexto.presentacion.articulo.id_articulo}`}
