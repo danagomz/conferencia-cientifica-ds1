@@ -23,6 +23,18 @@ function formatearHoraCorta(valor) {
   return typeof valor === "string" ? valor.slice(0, 5) : "";
 }
 
+function formatearAutores(autores) {
+  if (!Array.isArray(autores)) return "Autores no disponibles";
+
+  const nombres = autores
+    .map((autor) =>
+      typeof autor?.nombre === "string" ? autor.nombre.trim() : "",
+    )
+    .filter(Boolean);
+
+  return nombres.length > 0 ? nombres.join(", ") : "Autores no disponibles";
+}
+
 export function AgendaPublicadaDiasSesiones({ dias = [] }) {
   const [indiceDiaSeleccionado, establecerIndiceDiaSeleccionado] = useState(0);
   const listaDias = Array.isArray(dias) ? dias : [];
@@ -170,8 +182,13 @@ export function AgendaPublicadaDiasSesiones({ dias = [] }) {
                       >
                         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                           <div>
-                            <p className="text-sm font-semibold text-fg">
-                              Presentación {indicePresentacion + 1}
+                            <h3 className="text-sm font-semibold text-fg">
+                              {presentacion.articulo?.titulo ||
+                                "Título no disponible"}
+                            </h3>
+                            <p className="mt-1 text-sm text-muted">
+                              Autores:{" "}
+                              {formatearAutores(presentacion.articulo?.autores)}
                             </p>
                             <p className="mt-1 text-sm tabular-nums text-muted">
                               Horario:{" "}
