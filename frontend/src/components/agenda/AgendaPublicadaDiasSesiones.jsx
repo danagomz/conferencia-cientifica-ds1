@@ -148,6 +148,38 @@ export function AgendaPublicadaDiasSesiones({ dias = [] }) {
                     {presentaciones.length} presentación(es)
                   </span>
                 </header>
+
+                {presentaciones.length === 0 ? (
+                  <p className="px-6 py-4 text-sm text-muted">
+                    No hay presentaciones asignadas a esta sesión.
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-line">
+                    {presentaciones.map((presentacion, indicePresentacion) => (
+                      <li
+                        key={presentacion.id_presentacion ?? indicePresentacion}
+                        className="px-6 py-4"
+                      >
+                        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                          <div>
+                            <p className="text-sm font-semibold text-fg">
+                              Presentación {indicePresentacion + 1}
+                            </p>
+                            <p className="mt-1 text-sm tabular-nums text-muted">
+                              Horario:{" "}
+                              {formatearHoraCorta(presentacion.hora_inicio)} –{" "}
+                              {formatearHoraCorta(presentacion.hora_fin)}
+                            </p>
+                          </div>
+
+                          <p className="text-sm text-muted">
+                            Sala: {sesion.sala?.nombre || "No disponible"}
+                          </p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </article>
             );
           })}
