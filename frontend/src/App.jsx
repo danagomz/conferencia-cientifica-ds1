@@ -26,6 +26,8 @@ import { EvaluacionArticulo } from "./pages/evaluadores/EvaluacionArticulo";
 import { RevisionEvaluaciones } from "./pages/comite/RevisionEvaluaciones";
 import { ConsultaAvalesComite } from "./pages/comite/ConsultaAvalesComite";
 import { RetroalimentacionArticulo } from "./pages/articulos/RetroalimentacionArticulo";
+import { RevisionFinalArticulo } from "./pages/comite/RevisionFinalArticulo";
+import { EditarAgenda } from "./pages/comite/EditarAgenda";
 
 const EditarUsuario = lazy(() =>
   import("./pages/EditarUsuario").then(({ EditarUsuario: pagina }) => ({
@@ -157,6 +159,16 @@ function PaginaAgendaEvento() {
   return <AgendaEvento />;
 }
 
+// SDGC-293 (CA-165 y CA-172): solo el comité científico edita la agenda.
+function PaginaEditarAgenda() {
+  const { sesion } = useAutenticacion();
+  if (!sesion.rolActivo) return <Navigate to={RUTA_ELEGIR_ROL} replace />;
+  if (sesion.rolActivo !== "COMITE") {
+    return <Navigate to={rutaInicial(sesion)} replace />;
+  }
+  return <EditarAgenda />;
+}
+
 function PaginaCrearUsuario() {
   const { sesion } = useAutenticacion();
   if (!sesion.rolActivo) return <Navigate to={RUTA_ELEGIR_ROL} replace />;
@@ -230,6 +242,10 @@ function Aplicacion() {
             <Route
               path="/gestion/agenda"
               element={<PaginaAgendaEvento />}
+            />
+            <Route
+              path="/gestion/agenda/editar"
+              element={<PaginaEditarAgenda />}
             />
             <Route path="/perfil/editar" element={<PaginaEditarPerfil />} />
             <Route
@@ -306,6 +322,14 @@ function Aplicacion() {
                 element={<PaginaSoloRol rol={rol} />}
               />
             ))}
+            <Route
+              path="/comite/articulos/:idArticulo/revision-final"
+              element={
+                <PaginaSoloComite>
+                  <RevisionFinalArticulo />
+                </PaginaSoloComite>
+              }
+            />
           </Route>
 
           <Route path="*" element={<RedireccionInicial />} />

@@ -51,7 +51,8 @@ function esAutorResponsable(articulo, correoSesion) {
 }
 
 const ESTILOS_NOTIFICACION = {
-  exito: "border-emerald-200 border-l-emerald-600 bg-emerald-50 text-emerald-900",
+  exito:
+    "border-emerald-200 border-l-emerald-600 bg-emerald-50 text-emerald-900",
   error: "border-red-200 border-l-red-700 bg-red-50 text-red-900",
   aviso: "border-pending-line bg-pending text-pending-fg",
 };
@@ -519,8 +520,10 @@ export function VersionesArticulo() {
   // interfaz bloquea exactamente en ese caso y deja el resto al servidor.
   const plazoCerrado = plazo?.abierto === false;
   const cargaBloqueadaPorPlazo = plazoCerrado && versiones.length === 0;
+  const esPublicacionAprobada =
+    articulo?.estado === "CON AVAL PARA PUBLICACIÓN";
   const esEntregaVersionFinal =
-    articulo?.estado === "CON AVAL PARA PRESENTACIÓN";
+    articulo?.estado === "CON AVAL PARA PRESENTACIÓN" || esPublicacionAprobada;
 
   let motivoDeshabilitado = "";
   if (!esResponsable) {
@@ -582,15 +585,19 @@ export function VersionesArticulo() {
             Autor
           </p>
           <h1 className="mt-2 text-3xl font-bold tracking-tight text-brand">
-            {esEntregaVersionFinal
-              ? "Entrega de versión final"
-              : "Versiones del artículo"}
+            {esPublicacionAprobada
+              ? "Versión final aprobada"
+              : esEntregaVersionFinal
+                ? "Entrega de versión final"
+                : "Versiones del artículo"}
           </h1>
           <div className="mt-3 h-1 w-12 rounded-full bg-brand" />
           <p className="mt-3 max-w-2xl text-sm text-muted">
-            {esEntregaVersionFinal
-              ? "Entrega los documentos finales del artículo y consulta el historial de versiones conservadas."
-              : "Carga una nueva versión en PDF y consulta el historial completo de versiones conservadas."}
+            {esPublicacionAprobada
+              ? "Consulta el historial de los documentos entregados para publicación."
+              : esEntregaVersionFinal
+                ? "Entrega los documentos finales y consulta el historial de versiones conservadas."
+                : "Carga una nueva versión en PDF y consulta el historial completo de versiones conservadas."}
           </p>
         </section>
 
@@ -657,6 +664,7 @@ export function VersionesArticulo() {
                 idConferencia={articulo.id_conferencia}
                 token={token}
                 esResponsable={esResponsable}
+                soloLectura={esPublicacionAprobada}
               />
             ) : (
               /* Carga de nueva versión o entrega de la versión corregida */
