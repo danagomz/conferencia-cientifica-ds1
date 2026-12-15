@@ -141,9 +141,17 @@ export function AgendaPublicadaDiasSesiones({ dias = [] }) {
                 className="overflow-hidden rounded-2xl border border-line bg-panel shadow-sm"
               >
                 <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-[#f8fafb] px-6 py-4">
-                  <h2 className="font-display text-lg font-extrabold text-fg">
-                    Sesión {indiceSesion + 1}
-                  </h2>
+                  <div>
+                    <h2 className="font-display text-lg font-extrabold text-fg">
+                      Sesión {indiceSesion + 1}
+                    </h2>
+                    <p className="mt-1 text-sm text-muted">
+                      Línea temática:{" "}
+                      <span className="font-semibold text-fg">
+                        {sesion.linea_tematica?.nombre || "No disponible"}
+                      </span>
+                    </p>
+                  </div>
                   <span className="text-xs font-semibold text-muted">
                     {presentaciones.length} presentación(es)
                   </span>
