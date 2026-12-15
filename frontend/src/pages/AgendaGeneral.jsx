@@ -8,6 +8,8 @@ import { TARJETA_CLARA, ETIQUETA_CAMPO, CAMPO_TEXTO } from "../agenda/estilos";
 import { useAutenticacion } from "../autenticacion/useAutenticacion";
 import { rutaInicial } from "../autenticacion/roles";
 import { Marca } from "../components/Marca";
+import { organizarAgendaPorDiasYSesiones } from "../agenda/organizarAgendaPublicada";
+import { AgendaPublicadaDiasSesiones } from "../components/agenda/AgendaPublicadaDiasSesiones";
 
 export function AgendaGeneral() {
   const { sesion } = useAutenticacion();
@@ -89,6 +91,10 @@ export function AgendaGeneral() {
     Boolean(idConferencia) && idAgendaCargada !== String(idConferencia);
   const cargando = cargandoConferencias || cargandoAgenda;
   const agendaVisible = idConferencia ? agenda : null;
+  const diasOrganizados = useMemo(
+    () => organizarAgendaPorDiasYSesiones(agendaVisible),
+    [agendaVisible],
+  );
 
   return (
     <div className="min-h-dvh bg-page font-sans text-fg">
@@ -214,13 +220,9 @@ export function AgendaGeneral() {
         ) : (
           <section
             aria-label="Contenido de la agenda publicada"
-            className="mt-8 space-y-6"
+            className="mt-8"
           >
-            <div className={TARJETA_CLARA}>
-              <p className="text-sm text-muted">
-                Agenda publicada disponible para consulta.
-              </p>
-            </div>
+            <AgendaPublicadaDiasSesiones dias={diasOrganizados} />
           </section>
         )}
       </main>
