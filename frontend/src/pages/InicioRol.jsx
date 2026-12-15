@@ -37,6 +37,7 @@ export function InicioRol({ rol }) {
       texto: "Mis artículos",
       ruta: "/autor/articulos",
     },
+    { texto: "Agenda general", ruta: "/agenda" },
   ];
 
   const opcionesAdministracion = [
@@ -60,6 +61,7 @@ export function InicioRol({ rol }) {
       texto: "Configurar agenda del evento",
       ruta: "/gestion/agenda",
     },
+    { texto: "Agenda general", ruta: "/agenda" },
   ];
 
   // SDGC-212 solo el comité evalúa artículos --> el administrador no
