@@ -32,7 +32,7 @@ export async function consultarAgendaGeneralPublicada({
   if (!idConferencia) return null;
 
   try {
-    const agenda = await consultarAgendaEdicion(token, idConferencia);
+    const agenda = await consultarAgendaEdicion(idConferencia, token);
     if (!agenda) return null;
     const estaPublicada =
       String(agenda.estado || "").toUpperCase() === "PUBLICADA";
