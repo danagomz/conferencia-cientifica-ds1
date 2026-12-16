@@ -8,7 +8,11 @@ from .consultar_agenda import ConsultarAgendaView
 from .generar_agenda import GenerarAgendaView
 from .publicar_agenda import PublicarAgendaView
 from .views_formato_transferencia import FormatoTransferenciaView
-from .views_agenda import ConsultarAgendaEdicionView
+from .views_agenda import (
+    ConsultarAgendaEdicionView,
+    ActualizarPresentacionAgendaView,
+)
+
 
 urlpatterns = [
     path(
@@ -75,5 +79,10 @@ urlpatterns = [
         'conferencias/<int:id_conferencia>/agenda/edicion/',
         ConsultarAgendaEdicionView.as_view(),
         name='consultar-agenda-edicion',
+    ),
+    path(
+        'conferencias/<int:id_conferencia>/agenda/presentaciones/<int:id_presentacion>/',
+        ActualizarPresentacionAgendaView.as_view(),
+        name='actualizar-presentacion-agenda',
     ),
 ]

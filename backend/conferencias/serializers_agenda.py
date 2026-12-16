@@ -75,7 +75,14 @@ class PresentacionAgendaSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = PresentacionAgenda
-        fields = ['id_presentacion', 'orden', 'hora_inicio', 'hora_fin', 'articulo']
+        fields = [
+            'id_presentacion',
+            'id_sesion',
+            'orden',
+            'hora_inicio',
+            'hora_fin',
+            'articulo',
+        ]
 
 
 class DescansoAgendaSerializer(serializers.ModelSerializer):
