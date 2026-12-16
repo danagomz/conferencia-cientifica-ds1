@@ -36,6 +36,8 @@ def actualizar_estado_por_avales(version):
 
     articulo = version.id_articulo
 
+    if not articulo.habilitado:
+        return False
     if articulo.estado_articulo == ESTADO_CON_AVAL_PRESENTACION:
         return False
 

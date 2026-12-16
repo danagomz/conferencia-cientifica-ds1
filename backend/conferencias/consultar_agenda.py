@@ -77,7 +77,10 @@ def armar_agenda(conferencia):
     autores = AutorArticulo.objects.order_by('orden_autoria')
     presentaciones = (
         PresentacionAgenda.objects
-        .filter(id_sesion__id_dia__id_conferencia_id=id_conferencia)
+        .filter(
+            id_sesion__id_dia__id_conferencia_id=id_conferencia,
+            id_articulo__habilitado=True,
+        )
         .select_related('id_articulo')
         .prefetch_related(
             Prefetch('id_articulo__autores', queryset=autores)

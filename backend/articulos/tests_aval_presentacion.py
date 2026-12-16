@@ -260,3 +260,31 @@ class AvalPresentacionTests(APITestCase):
     def test_get_rechaza_a_quien_no_es_evaluador_del_articulo(self):
         self.client.force_authenticate(usuario_con_rol('otro@x.co', 'COMITE'))
         self.assertEqual(self.client.get(self.url).status_code, 403)
+
+    def test_dos_avales_favorables_no_cambian_estado_de_articulo_deshabilitado(self):
+        self.articulo.habilitado = False
+        self.articulo.estado_articulo = 'DESHABILITADO'
+        self.articulo.save(update_fields=['habilitado', 'estado_articulo'])
+
+        for evaluador, asignacion in zip(self.evaluadores[:2], self.asignaciones[:2]):
+            Aval.objects.create(
+                id_version=self.v2,
+                id_usuario_emite=evaluador,
+                id_asignacion=asignacion,
+                tipo_aval=Aval.TIPO_PRESENTACION,
+                decision_aval=Aval.DECISION_FAVORABLE,
+                comentarios='Aval favorable.',
+            )
+
+        self.articulo.refresh_from_db()
+
+        self.assertFalse(self.articulo.habilitado)
+        self.assertEqual(self.articulo.estado_articulo, 'DESHABILITADO')
+        self.assertEqual(
+            Aval.objects.filter(
+                id_version=self.v2,
+                tipo_aval=Aval.TIPO_PRESENTACION,
+                decision_aval=Aval.DECISION_FAVORABLE,
+            ).count(),
+            2,
+        )
