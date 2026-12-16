@@ -5,6 +5,7 @@ from .views_lineas import LineaTematicaDetailView, LineaTematicaListCreateView
 from .views_plazos import PlazoDetailView, PlazoListCreateView
 from .configuracion_agenda import ConfiguracionAgendaView, RegenerarSesionesAgendaView
 from .consultar_agenda import ConsultarAgendaView
+from .consultar_agenda_publicada import ConsultarAgendaPublicadaView
 from .generar_agenda import GenerarAgendaView
 from .publicar_agenda import PublicarAgendaView
 from .views_formato_transferencia import FormatoTransferenciaView
@@ -44,6 +45,11 @@ urlpatterns = [
         'conferencias/<int:id_conferencia>/agenda/',
         ConsultarAgendaView.as_view(),
         name='consultar-agenda',
+    ),
+    path(
+        'conferencias/<int:id_conferencia>/agenda-publicada/',
+        ConsultarAgendaPublicadaView.as_view(),
+        name='consultar-agenda-publicada',
     ),
     path(
         'conferencias/<int:id_conferencia>/configuracion-agenda/',
