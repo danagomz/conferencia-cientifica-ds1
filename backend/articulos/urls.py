@@ -20,6 +20,7 @@ from .entrega_final import EntregaFinalView
 from .ejecucion_recordatorios import EjecutarRecordatoriosView
 from .articulos_disponibles_agenda import ArticulosDisponiblesAgendaView
 from .revision_final import RevisionFinalView
+from .deshabilitacion import DeshabilitarArticuloView
 
 urlpatterns = [
     path('articulos/contexto/', ArticuloContextoView.as_view(), name='articulo-contexto'),
@@ -93,6 +94,11 @@ urlpatterns = [
         'articulos/<int:pk>/revision-final/',
         RevisionFinalView.as_view(),
         name='articulo-revision-final',
+    ),
+    path(
+        'articulos/<int:pk>/deshabilitar/',
+        DeshabilitarArticuloView.as_view(),
+        name='articulo-deshabilitar',
     ),
     path(
         'recordatorios/ejecutar/',
