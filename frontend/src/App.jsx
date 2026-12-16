@@ -13,6 +13,7 @@ import { InicioRol } from "./pages/InicioRol";
 import { RegistroArticulo } from "./pages/RegistroArticulo";
 import { ConfiguracionConferencia } from "./pages/ConfiguracionConferencia";
 import { AgendaEvento } from "./pages/AgendaEvento";
+import { AgendaGeneral } from "./pages/AgendaGeneral";
 import { CrearUsuario } from "./pages/CrearUsuario";
 import { SelectorRol } from "./pages/SelectorRol";
 import ListadoArticulos from "./pages/articulos/ListadoArticulos";
@@ -228,6 +229,14 @@ function Aplicacion() {
         <Routes>
           <Route path="/login" element={<PaginaInicioSesion />} />
           <Route path="/registro-autor" element={<RegistroAutor />} />
+          <Route
+            element={
+              <RequiereSesion>
+                <AgendaGeneral />
+              </RequiereSesion>
+            }
+            path="/agenda"
+          />
 
           <Route element={<RequiereSesion />}>
             <Route path={RUTA_ELEGIR_ROL} element={<PaginaSeleccionRol />} />
@@ -239,10 +248,7 @@ function Aplicacion() {
               path="/configuracion-conferencia"
               element={<PaginaConfiguracionConferencia />}
             />
-            <Route
-              path="/gestion/agenda"
-              element={<PaginaAgendaEvento />}
-            />
+            <Route path="/gestion/agenda" element={<PaginaAgendaEvento />} />
             <Route
               path="/gestion/agenda/editar"
               element={<PaginaEditarAgenda />}
