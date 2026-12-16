@@ -33,7 +33,7 @@ export function AgendaGeneral() {
         if (!activo) return;
         establecerConferencias(lista);
         if (lista.length > 0) {
-          const primeraId = String(lista[0].id ?? "");
+          const primeraId = String(lista[0].id_conferencia ?? "");
           establecerIdConferencia((actual) => actual || primeraId);
         }
       })
@@ -81,8 +81,9 @@ export function AgendaGeneral() {
 
   const conferenciaActual = useMemo(
     () =>
-      conferencias.find((conf) => String(conf.id) === String(idConferencia)) ??
-      null,
+      conferencias.find(
+        (conf) => String(conf.id_conferencia) === String(idConferencia),
+      ) ?? null,
     [conferencias, idConferencia],
   );
 
@@ -166,7 +167,7 @@ export function AgendaGeneral() {
                 className={`select select-bordered flex-1 sm:max-w-2xl ${CAMPO_TEXTO}`}
               >
                 {conferencias.map((conf) => {
-                  const valor = String(conf.id);
+                  const valor = String(conf.id_conferencia);
                   return (
                     <option key={valor} value={valor}>
                       {conf.nombre}
