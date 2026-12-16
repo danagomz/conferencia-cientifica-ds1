@@ -9,6 +9,7 @@ from .views import (
     ArticulosPropiosView,
     AsignarEvaluadoresView,
 )
+from .programacion_articulo import ProgramacionArticuloView
 from .seleccion_evaluadores import CandidatosEvaluadoresView
 from .asignaciones_evaluador import MisAsignacionesView
 from .decision_comite import DecisionComiteView, DecisionParaAutorView, NotificacionesDecisionView
@@ -93,6 +94,11 @@ urlpatterns = [
         'articulos/<int:pk>/revision-final/',
         RevisionFinalView.as_view(),
         name='articulo-revision-final',
+    ),
+    path(
+        'articulos/<int:pk>/programacion/',
+        ProgramacionArticuloView.as_view(),
+        name='articulo-programacion',
     ),
     path(
         'recordatorios/ejecutar/',
