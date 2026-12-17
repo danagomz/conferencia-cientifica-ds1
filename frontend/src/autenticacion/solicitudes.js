@@ -868,6 +868,29 @@ export async function consultarPrevisionEliminacionUsuario({
   }
 }
 
+export async function eliminarCuentaUsuario({ id, token, rolActivo }) {
+  if (!id) throw new Error("No se indicó la cuenta que se desea eliminar.");
+  if (!token) throw new Error("Inicia sesión para eliminar esta cuenta.");
+  if (!rolActivo) {
+    throw new Error("Selecciona un rol activo antes de eliminar usuarios.");
+  }
+
+  try {
+    const respuesta = await axios.delete(
+      `${RUTA_CONSULTAR_USUARIOS}${encodeURIComponent(id)}/`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "X-Rol-Activo": rolActivo,
+        },
+      },
+    );
+    return respuesta.data;
+  } catch (error) {
+    crearErrorEliminacionUsuario(error, "eliminar o desactivar la cuenta");
+  }
+}
+
 function crearErrorEdicionUsuario(error, operacion) {
   if (!axios.isAxiosError(error)) {
     throw error;

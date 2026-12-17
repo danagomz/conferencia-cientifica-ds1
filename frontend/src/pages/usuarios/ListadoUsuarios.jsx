@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Marca } from "../../components/Marca";
 import {
   consultarPrevisionEliminacionUsuario,
+  eliminarCuentaUsuario,
   obtenerUsuarios,
 } from "../../autenticacion/solicitudes";
 import { useAutenticacion } from "../../autenticacion/useAutenticacion";
@@ -258,6 +259,10 @@ function DialogoPrevisionEliminacion({
   prevision,
   cargando,
   error,
+  errorOperacion,
+  mensajeOperacion,
+  eliminando,
+  alConfirmar,
   alCerrar,
 }) {
   if (!usuario) return null;
@@ -274,10 +279,10 @@ function DialogoPrevisionEliminacion({
       className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-4"
       role="presentation"
       onMouseDown={(evento) => {
-        if (evento.target === evento.currentTarget) alCerrar();
+        if (!eliminando && evento.target === evento.currentTarget) alCerrar();
       }}
       onKeyDown={(evento) => {
-        if (evento.key === "Escape") alCerrar();
+        if (!eliminando && evento.key === "Escape") alCerrar();
       }}
     >
       <section
@@ -313,6 +318,24 @@ function DialogoPrevisionEliminacion({
             className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
           >
             {error}
+          </p>
+        )}
+
+        {errorOperacion && (
+          <p
+            role="alert"
+            className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+          >
+            {errorOperacion}
+          </p>
+        )}
+
+        {mensajeOperacion && (
+          <p
+            role="status"
+            className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900"
+          >
+            {mensajeOperacion}
           </p>
         )}
 
@@ -362,14 +385,44 @@ function DialogoPrevisionEliminacion({
           </div>
         )}
 
-        <div className="mt-6 flex justify-end">
+        <div className="mt-6 flex flex-col-reverse justify-end gap-3 sm:flex-row">
           <button
             type="button"
             onClick={alCerrar}
+            disabled={eliminando}
             className="inline-flex min-h-10 items-center justify-center rounded-full border border-line bg-panel px-5 text-sm font-semibold text-fg transition-colors hover:bg-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight"
           >
-            Cerrar
+            {mensajeOperacion ? "Cerrar" : "Cancelar"}
           </button>
+          {prevision?.puede_continuar && (
+            <button
+              type="button"
+              onClick={alConfirmar}
+              disabled={
+                cargando ||
+                eliminando ||
+                Boolean(mensajeOperacion) ||
+                Boolean(error)
+              }
+              className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-full border px-5 text-sm font-semibold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-60 ${
+                seEliminara
+                  ? "border-red-700 bg-red-700 hover:bg-red-800 focus-visible:ring-red-500"
+                  : "border-amber-700 bg-amber-700 hover:bg-amber-800 focus-visible:ring-amber-500"
+              }`}
+            >
+              {eliminando && (
+                <span
+                  aria-hidden="true"
+                  className="loading loading-spinner loading-sm"
+                />
+              )}
+              {eliminando
+                ? "Procesando…"
+                : seEliminara
+                  ? "Eliminar permanentemente"
+                  : "Desactivar cuenta"}
+            </button>
+          )}
         </div>
       </section>
     </div>
@@ -388,6 +441,9 @@ export function ListadoUsuarios() {
   const [previsionEliminacion, establecerPrevisionEliminacion] = useState(null);
   const [cargandoPrevision, establecerCargandoPrevision] = useState(false);
   const [errorPrevision, establecerErrorPrevision] = useState("");
+  const [eliminandoUsuario, establecerEliminandoUsuario] = useState(false);
+  const [errorOperacion, establecerErrorOperacion] = useState("");
+  const [mensajeOperacion, establecerMensajeOperacion] = useState("");
   const intentoPrevision = useRef(0);
   const nombreFiltroAplicado = useDebounce(nombreFiltro, 400);
 
@@ -445,6 +501,8 @@ export function ListadoUsuarios() {
     establecerPrevisionEliminacion(null);
     establecerCargandoPrevision(true);
     establecerErrorPrevision("");
+    establecerErrorOperacion("");
+    establecerMensajeOperacion("");
 
     try {
       const prevision = await consultarPrevisionEliminacionUsuario({
@@ -467,11 +525,48 @@ export function ListadoUsuarios() {
   }
 
   function cerrarPrevision() {
+    if (eliminandoUsuario) return;
     intentoPrevision.current += 1;
     establecerUsuarioSeleccionado(null);
     establecerPrevisionEliminacion(null);
     establecerCargandoPrevision(false);
     establecerErrorPrevision("");
+    establecerErrorOperacion("");
+    establecerMensajeOperacion("");
+  }
+
+  async function confirmarEliminacion() {
+    if (
+      !usuarioSeleccionado ||
+      !previsionEliminacion?.puede_continuar ||
+      eliminandoUsuario
+    ) {
+      return;
+    }
+
+    establecerEliminandoUsuario(true);
+    establecerErrorOperacion("");
+    establecerMensajeOperacion("");
+
+    try {
+      const resultado = await eliminarCuentaUsuario({
+        id: usuarioSeleccionado.id,
+        token: sesion?.tokenAcceso,
+        rolActivo: sesion?.rolActivo,
+      });
+      establecerMensajeOperacion(
+        resultado.mensaje || "La operación sobre la cuenta se completó.",
+      );
+      establecerUsuarios((actuales) =>
+        actuales.filter(
+          (usuario) => String(usuario.id) !== String(usuarioSeleccionado.id),
+        ),
+      );
+    } catch (errorSolicitud) {
+      establecerErrorOperacion(errorSolicitud.message);
+    } finally {
+      establecerEliminandoUsuario(false);
+    }
   }
 
   const hayFiltrosActivos = Boolean(nombreFiltro.trim() || rolFiltro);
@@ -660,6 +755,10 @@ export function ListadoUsuarios() {
         prevision={previsionEliminacion}
         cargando={cargandoPrevision}
         error={errorPrevision}
+        errorOperacion={errorOperacion}
+        mensajeOperacion={mensajeOperacion}
+        eliminando={eliminandoUsuario}
+        alConfirmar={confirmarEliminacion}
         alCerrar={cerrarPrevision}
       />
     </div>
