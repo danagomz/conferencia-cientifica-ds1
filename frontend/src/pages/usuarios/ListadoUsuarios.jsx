@@ -1,7 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Marca } from "../../components/Marca";
-import { obtenerUsuarios } from "../../autenticacion/solicitudes";
+import {
+  consultarPrevisionEliminacionUsuario,
+  obtenerUsuarios,
+} from "../../autenticacion/solicitudes";
 import { useAutenticacion } from "../../autenticacion/useAutenticacion";
 import { ROLES_DISPONIBLES } from "../../autenticacion/roles";
 import { useDebounce } from "../../hooks/useDebounce";
@@ -172,7 +175,7 @@ function inicialUsuario(usuario) {
   return nombre.charAt(0).toUpperCase();
 }
 
-function FilaUsuario({ usuario }) {
+function FilaUsuario({ usuario, alSolicitarEliminacion }) {
   const roles = Array.isArray(usuario.roles) ? usuario.roles : [];
 
   const nombreCompleto = [usuario.first_name, usuario.last_name]
@@ -219,7 +222,7 @@ function FilaUsuario({ usuario }) {
         )}
       </div>
 
-      <div className="flex items-center">
+      <div className="flex flex-wrap items-center gap-2">
         <Link
           to={`/gestion/usuarios/${usuario.id}/editar`}
           state={{ origen: "listado-usuarios" }}
@@ -228,7 +231,147 @@ function FilaUsuario({ usuario }) {
         >
           Editar
         </Link>
+        <button
+          type="button"
+          onClick={() => alSolicitarEliminacion(usuario)}
+          aria-label={`Eliminar o desactivar la cuenta de ${nombreCompleto || usuario.email}`}
+          className="inline-flex min-h-10 items-center justify-center rounded-full border border-red-300 bg-panel px-3 text-sm font-semibold text-red-700 transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+        >
+          Eliminar
+        </button>
       </div>
+    </div>
+  );
+}
+
+function nombreHistorial(tipo) {
+  const nombres = {
+    HISTORIAL_JURADO: "Evaluaciones como jurado",
+    HISTORIAL_ARTICULOS: "Artículos y autorías",
+    HISTORIAL_GESTION: "Acciones de gestión",
+  };
+  return nombres[tipo] ?? tipo;
+}
+
+function DialogoPrevisionEliminacion({
+  usuario,
+  prevision,
+  cargando,
+  error,
+  alCerrar,
+}) {
+  if (!usuario) return null;
+
+  const bloqueo = prevision?.bloqueo;
+  const accion = prevision?.accion_prevista;
+  const seEliminara = accion === "ELIMINAR";
+  const consecuencias = seEliminara
+    ? "Esta cuenta no tiene historial relacionado. Al continuar, se eliminará permanentemente y no se podrá recuperar."
+    : "Esta cuenta tiene historial que debe conservarse. Al continuar, se desactivará: sus registros permanecerán y ya no podrá iniciar sesión.";
+
+  return (
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-4"
+      role="presentation"
+      onMouseDown={(evento) => {
+        if (evento.target === evento.currentTarget) alCerrar();
+      }}
+      onKeyDown={(evento) => {
+        if (evento.key === "Escape") alCerrar();
+      }}
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titulo-prevision-eliminacion"
+        className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-line bg-panel p-5 shadow-2xl sm:p-7"
+      >
+        <p className="text-xs font-bold uppercase tracking-[0.16em] text-highlight">
+          Gestión de cuenta
+        </p>
+        <h2
+          id="titulo-prevision-eliminacion"
+          className="mt-1 font-display text-2xl font-bold text-fg"
+        >
+          Eliminar o desactivar usuario
+        </h2>
+        <p className="mt-2 text-sm text-muted">
+          {prevision?.nombre || usuario.first_name || "Cuenta seleccionada"}
+          {" · "}
+          {prevision?.email || usuario.email}
+        </p>
+
+        {cargando && (
+          <p role="status" className="mt-5 text-sm text-muted">
+            Comprobando historial y restricciones de la cuenta…
+          </p>
+        )}
+
+        {error && (
+          <p
+            role="alert"
+            className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+          >
+            {error}
+          </p>
+        )}
+
+        {prevision && !prevision.puede_continuar && (
+          <div
+            role="alert"
+            className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900"
+          >
+            <p className="font-bold">La operación está bloqueada.</p>
+            <p className="mt-1">
+              {bloqueo?.mensaje || prevision.mensaje}
+            </p>
+            {bloqueo?.evaluaciones_pendientes?.length > 0 && (
+              <ul className="mt-3 list-disc space-y-1 pl-5">
+                {bloqueo.evaluaciones_pendientes.map((evaluacion) => (
+                  <li key={evaluacion.id_asignacion}>
+                    {evaluacion.titulo} · {evaluacion.estado_asignacion}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+
+        {prevision?.puede_continuar && (
+          <div
+            className={`mt-5 rounded-xl border p-4 text-sm ${
+              seEliminara
+                ? "border-red-200 bg-red-50 text-red-900"
+                : "border-pending-line bg-pending text-pending-fg"
+            }`}
+          >
+            <p className="font-bold">
+              {seEliminara
+                ? "Se eliminará definitivamente"
+                : "La cuenta se desactivará"}
+            </p>
+            <p className="mt-1">{prevision.mensaje}</p>
+            <p className="mt-2">{consecuencias}</p>
+            {prevision.historial?.length > 0 && (
+              <ul className="mt-3 list-disc space-y-1 pl-5">
+                {prevision.historial.map((tipo) => (
+                  <li key={tipo}>{nombreHistorial(tipo)}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+
+        <div className="mt-6 flex justify-end">
+          <button
+            type="button"
+            onClick={alCerrar}
+            className="inline-flex min-h-10 items-center justify-center rounded-full border border-line bg-panel px-5 text-sm font-semibold text-fg transition-colors hover:bg-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight"
+          >
+            Cerrar
+          </button>
+        </div>
+      </section>
     </div>
   );
 }
@@ -241,6 +384,11 @@ export function ListadoUsuarios() {
   const [intento, establecerIntento] = useState(0);
   const [nombreFiltro, establecerNombreFiltro] = useState("");
   const [rolFiltro, establecerRolFiltro] = useState("");
+  const [usuarioSeleccionado, establecerUsuarioSeleccionado] = useState(null);
+  const [previsionEliminacion, establecerPrevisionEliminacion] = useState(null);
+  const [cargandoPrevision, establecerCargandoPrevision] = useState(false);
+  const [errorPrevision, establecerErrorPrevision] = useState("");
+  const intentoPrevision = useRef(0);
   const nombreFiltroAplicado = useDebounce(nombreFiltro, 400);
 
   useEffect(() => {
@@ -288,6 +436,42 @@ export function ListadoUsuarios() {
     establecerError("");
     establecerNombreFiltro("");
     establecerRolFiltro("");
+  }
+
+  async function solicitarEliminacion(usuario) {
+    const intentoActual = intentoPrevision.current + 1;
+    intentoPrevision.current = intentoActual;
+    establecerUsuarioSeleccionado(usuario);
+    establecerPrevisionEliminacion(null);
+    establecerCargandoPrevision(true);
+    establecerErrorPrevision("");
+
+    try {
+      const prevision = await consultarPrevisionEliminacionUsuario({
+        id: usuario.id,
+        token: sesion?.tokenAcceso,
+        rolActivo: sesion?.rolActivo,
+      });
+      if (intentoPrevision.current === intentoActual) {
+        establecerPrevisionEliminacion(prevision);
+      }
+    } catch (errorSolicitud) {
+      if (intentoPrevision.current === intentoActual) {
+        establecerErrorPrevision(errorSolicitud.message);
+      }
+    } finally {
+      if (intentoPrevision.current === intentoActual) {
+        establecerCargandoPrevision(false);
+      }
+    }
+  }
+
+  function cerrarPrevision() {
+    intentoPrevision.current += 1;
+    establecerUsuarioSeleccionado(null);
+    establecerPrevisionEliminacion(null);
+    establecerCargandoPrevision(false);
+    establecerErrorPrevision("");
   }
 
   const hayFiltrosActivos = Boolean(nombreFiltro.trim() || rolFiltro);
@@ -461,12 +645,23 @@ export function ListadoUsuarios() {
           ) : (
             <div>
               {usuarios.map((usuario) => (
-                <FilaUsuario key={usuario.id} usuario={usuario} />
+                <FilaUsuario
+                  key={usuario.id}
+                  usuario={usuario}
+                  alSolicitarEliminacion={solicitarEliminacion}
+                />
               ))}
             </div>
           )}
         </section>
       </main>
+      <DialogoPrevisionEliminacion
+        usuario={usuarioSeleccionado}
+        prevision={previsionEliminacion}
+        cargando={cargandoPrevision}
+        error={errorPrevision}
+        alCerrar={cerrarPrevision}
+      />
     </div>
   );
 }
