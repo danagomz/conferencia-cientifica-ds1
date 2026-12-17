@@ -25,6 +25,7 @@ from .conflictos_presentacion import problemas_de_duplicidad
 from .conflictos_autores import problemas_de_conflicto_autores
 from .lineas_sesion_agenda import articulo_cabe_en_sesion
 from .validaciones_agenda import hay_cruce
+from .aviso_cambios_agenda import avisar_cambio_presentacion, foto_presentacion
 
 
 class ActualizarPresentacionAgendaSerializer(serializers.Serializer):
@@ -87,6 +88,11 @@ class ActualizarPresentacionAgendaView(APIView):
                 pk=id_presentacion,
                 id_sesion__id_dia__id_conferencia_id=id_conferencia,
                 )
+
+            # SDGC-391: datos antes del cambio, para avisar a los autores si la agenda ya
+            # está publicada.
+            programacion_anterior = foto_presentacion(presentacion)
+            articulo_anterior = presentacion.id_articulo
 
             sesion = get_object_or_404(
                 SesionAgenda.objects.select_related(
@@ -209,5 +215,18 @@ class ActualizarPresentacionAgendaView(APIView):
             if campos_actualizados:
                 presentacion.save(update_fields=campos_actualizados)
 
-        serializer = PresentacionAgendaSerializer(presentacion)
-        return Response(serializer.data)
+        # SDGC-391: el correo se envía después de guardar (fuera de la transacción), así un
+        # fallo del correo nunca deshace el cambio de la agenda.
+        avisos = {'enviados': 0, 'fallidos': 0}
+        if campos_actualizados:
+            avisos = avisar_cambio_presentacion(
+                sesion.id_dia.id_conferencia,
+                programacion_anterior,
+                foto_presentacion(presentacion),
+                articulo_anterior,
+                presentacion.id_articulo,
+            )
+
+        datos = dict(PresentacionAgendaSerializer(presentacion).data)
+        datos['avisos_autores'] = avisos
+        return Response(datos)
