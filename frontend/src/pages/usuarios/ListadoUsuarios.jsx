@@ -42,8 +42,7 @@ function EstadoVacio() {
       </p>
 
       <p className="max-w-sm text-xs text-muted">
-        Los usuarios registrados aparecerán aquí cuando se conecte la consulta
-        con el servidor.
+        Los usuarios aparecerán aquí cuando se registren cuentas en el sistema.
       </p>
     </div>
   );
@@ -238,7 +237,7 @@ function FilaUsuario({ usuario, alSolicitarEliminacion }) {
           aria-label={`Eliminar o desactivar la cuenta de ${nombreCompleto || usuario.email}`}
           className="inline-flex min-h-10 items-center justify-center rounded-full border border-red-300 bg-panel px-3 text-sm font-semibold text-red-700 transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
         >
-          Eliminar
+          Eliminar / desactivar
         </button>
       </div>
     </div>
@@ -260,9 +259,9 @@ function DialogoPrevisionEliminacion({
   cargando,
   error,
   errorOperacion,
-  mensajeOperacion,
   eliminando,
   alConfirmar,
+  alReintentar,
   alCerrar,
 }) {
   if (!usuario) return null;
@@ -330,15 +329,6 @@ function DialogoPrevisionEliminacion({
           </p>
         )}
 
-        {mensajeOperacion && (
-          <p
-            role="status"
-            className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900"
-          >
-            {mensajeOperacion}
-          </p>
-        )}
-
         {prevision && !prevision.puede_continuar && (
           <div
             role="alert"
@@ -392,8 +382,18 @@ function DialogoPrevisionEliminacion({
             disabled={eliminando}
             className="inline-flex min-h-10 items-center justify-center rounded-full border border-line bg-panel px-5 text-sm font-semibold text-fg transition-colors hover:bg-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight"
           >
-            {mensajeOperacion ? "Cerrar" : "Cancelar"}
+            Cerrar
           </button>
+          {(error || errorOperacion) && (
+            <button
+              type="button"
+              onClick={alReintentar}
+              disabled={eliminando}
+              className="inline-flex min-h-10 items-center justify-center rounded-full border border-line bg-panel px-5 text-sm font-semibold text-fg transition-colors hover:bg-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight"
+            >
+              Volver a consultar
+            </button>
+          )}
           {prevision?.puede_continuar && (
             <button
               type="button"
@@ -401,8 +401,8 @@ function DialogoPrevisionEliminacion({
               disabled={
                 cargando ||
                 eliminando ||
-                Boolean(mensajeOperacion) ||
-                Boolean(error)
+                Boolean(error) ||
+                Boolean(errorOperacion)
               }
               className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-full border px-5 text-sm font-semibold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-60 ${
                 seEliminara
@@ -443,7 +443,7 @@ export function ListadoUsuarios() {
   const [errorPrevision, establecerErrorPrevision] = useState("");
   const [eliminandoUsuario, establecerEliminandoUsuario] = useState(false);
   const [errorOperacion, establecerErrorOperacion] = useState("");
-  const [mensajeOperacion, establecerMensajeOperacion] = useState("");
+  const [resultadoOperacion, establecerResultadoOperacion] = useState(null);
   const intentoPrevision = useRef(0);
   const nombreFiltroAplicado = useDebounce(nombreFiltro, 400);
 
@@ -502,7 +502,7 @@ export function ListadoUsuarios() {
     establecerCargandoPrevision(true);
     establecerErrorPrevision("");
     establecerErrorOperacion("");
-    establecerMensajeOperacion("");
+    establecerResultadoOperacion(null);
 
     try {
       const prevision = await consultarPrevisionEliminacionUsuario({
@@ -532,7 +532,10 @@ export function ListadoUsuarios() {
     establecerCargandoPrevision(false);
     establecerErrorPrevision("");
     establecerErrorOperacion("");
-    establecerMensajeOperacion("");
+  }
+
+  function reintentarPrevision() {
+    if (usuarioSeleccionado) solicitarEliminacion(usuarioSeleccionado);
   }
 
   async function confirmarEliminacion() {
@@ -546,7 +549,6 @@ export function ListadoUsuarios() {
 
     establecerEliminandoUsuario(true);
     establecerErrorOperacion("");
-    establecerMensajeOperacion("");
 
     try {
       const resultado = await eliminarCuentaUsuario({
@@ -554,16 +556,50 @@ export function ListadoUsuarios() {
         token: sesion?.tokenAcceso,
         rolActivo: sesion?.rolActivo,
       });
-      establecerMensajeOperacion(
-        resultado.mensaje || "La operación sobre la cuenta se completó.",
-      );
+      establecerResultadoOperacion({
+        tipo: "exito",
+        mensaje: resultado.mensaje || "La operación sobre la cuenta se completó.",
+      });
       establecerUsuarios((actuales) =>
         actuales.filter(
           (usuario) => String(usuario.id) !== String(usuarioSeleccionado.id),
         ),
       );
+      establecerCargando(true);
+      establecerError("");
+      establecerIntento((actual) => actual + 1);
+      intentoPrevision.current += 1;
+      establecerUsuarioSeleccionado(null);
+      establecerPrevisionEliminacion(null);
+      establecerCargandoPrevision(false);
+      establecerErrorPrevision("");
     } catch (errorSolicitud) {
-      establecerErrorOperacion(errorSolicitud.message);
+      if (errorSolicitud.estadoHttp === 409) {
+        const bloqueo = errorSolicitud.datosRespuesta ?? {
+          mensaje: errorSolicitud.message,
+        };
+        establecerPrevisionEliminacion((actual) =>
+          actual
+            ? {
+                ...actual,
+                puede_continuar: false,
+                accion_prevista: null,
+                mensaje: bloqueo.mensaje || errorSolicitud.message,
+                bloqueo,
+              }
+            : actual,
+        );
+        establecerResultadoOperacion({
+          tipo: "bloqueo",
+          mensaje: bloqueo.mensaje || errorSolicitud.message,
+        });
+      } else {
+        establecerErrorOperacion(errorSolicitud.message);
+        establecerResultadoOperacion({
+          tipo: "error",
+          mensaje: errorSolicitud.message,
+        });
+      }
     } finally {
       establecerEliminandoUsuario(false);
     }
@@ -596,6 +632,29 @@ export function ListadoUsuarios() {
       </header>
 
       <main className="mx-auto max-w-7xl px-6 py-10">
+        {resultadoOperacion && (
+          <div
+            role={resultadoOperacion.tipo === "exito" ? "status" : "alert"}
+            className={`mb-6 flex items-start justify-between gap-4 rounded-xl border px-4 py-3 text-sm ${
+              resultadoOperacion.tipo === "exito"
+                ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                : resultadoOperacion.tipo === "bloqueo"
+                  ? "border-pending-line bg-pending text-pending-fg"
+                  : "border-red-200 bg-red-50 text-red-900"
+            }`}
+          >
+            <p>{resultadoOperacion.mensaje}</p>
+            <button
+              type="button"
+              onClick={() => establecerResultadoOperacion(null)}
+              aria-label="Cerrar mensaje de resultado"
+              className="shrink-0 rounded-full px-2 font-bold transition hover:bg-black/5"
+            >
+              ×
+            </button>
+          </div>
+        )}
+
         <nav className="mb-6 flex items-center gap-2 text-xs text-muted">
           {/* Icono de carpeta */}
           <svg
@@ -756,9 +815,9 @@ export function ListadoUsuarios() {
         cargando={cargandoPrevision}
         error={errorPrevision}
         errorOperacion={errorOperacion}
-        mensajeOperacion={mensajeOperacion}
         eliminando={eliminandoUsuario}
         alConfirmar={confirmarEliminacion}
+        alReintentar={reintentarPrevision}
         alCerrar={cerrarPrevision}
       />
     </div>
