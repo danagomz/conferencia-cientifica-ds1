@@ -28,3 +28,30 @@ def consultar_articulos():
         )
         .order_by('-fecha_postulacion')
     )
+
+
+def consultar_datos_articulos_dashboard():
+    """
+    Consulta los datos de los articulos habilitados para el dashboard.
+    Incluye conferencia, estado y linea tematica.
+    """
+    return (
+        Articulo.objects
+        .filter(habilitado=True)
+        .values(
+            'id_articulo',
+            'titulo',
+            'estado_articulo',
+            'id_conferencia__id_conferencia',
+            'id_conferencia__nombre',
+            'id_conferencia__edicion',
+            'id_linea__id_linea',
+            'id_linea__nombre',
+        )
+        .order_by(
+            'id_conferencia__id_conferencia',
+            'id_linea__nombre',
+            'estado_articulo',
+            'titulo',
+        )
+    )
