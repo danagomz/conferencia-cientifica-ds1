@@ -102,3 +102,42 @@ def consultar_avance_evaluaciones(usuario):
         }
         for item in resultados
     ]
+
+def consultar_indicadores_autor(usuario):
+    """
+    Calcula los indicadores generales de los artículos propios del autor.
+    """
+    estados = list(consultar_articulos_por_estado(usuario))
+    avances = consultar_avance_evaluaciones(usuario)
+
+    articulos_por_estado = {
+        item['estado_articulo']: item['total']
+        for item in estados
+    }
+
+    return {
+        'total_articulos': sum(articulos_por_estado.values()),
+        'articulos_por_estado': articulos_por_estado,
+        'evaluaciones': {
+            'total_asignaciones': sum(
+                item['total_asignaciones'] for item in avances
+            ),
+            'pendientes_aceptacion': sum(
+                item['pendientes_aceptacion'] for item in avances
+            ),
+            'asignaciones_aceptadas': sum(
+                item['asignaciones_aceptadas'] for item in avances
+            ),
+            'total_evaluaciones': sum(
+                item['total_evaluaciones'] for item in avances
+            ),
+            'decisiones': {
+                'aceptar': sum(
+                    item['decisiones']['aceptar'] for item in avances
+                ),
+                'rechazar': sum(
+                    item['decisiones']['rechazar'] for item in avances
+                ),
+            },
+        },
+    }

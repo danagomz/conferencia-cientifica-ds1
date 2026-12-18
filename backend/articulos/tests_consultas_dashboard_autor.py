@@ -4,7 +4,6 @@ from conferencias.models import LineaTematica
 from conferencias.tests_lineas import crear_conferencia, usuario_con_rol
 
 
-from .tests_consulta import crear_articulo
 from .models import (
     AsignacionEvaluador,
     AutorArticulo,
@@ -14,7 +13,9 @@ from .models import (
 from .consultas_dashboard_autor import (
     consultar_articulos_por_estado,
     consultar_avance_evaluaciones,
+    consultar_indicadores_autor,
 )
+from .tests_consulta import crear_articulo
 
 
 class ConsultarArticulosPorEstadoTests(TestCase):
@@ -234,3 +235,67 @@ class ConsultarAvanceEvaluacionesTests(TestCase):
         )
 
         self.assertEqual(resultado, [])
+
+class ConsultarIndicadoresAutorTests(TestCase):
+    """Pruebas de SDGC-350: indicadores generales del autor."""
+
+    def setUp(self):
+        self.conf = crear_conferencia()
+        self.linea = LineaTematica.objects.create(
+            id_conferencia=self.conf,
+            nombre='IA'
+        )
+
+        self.autor = usuario_con_rol('autor350@x.co', 'AUTOR')
+        self.otro_autor = usuario_con_rol('otro350@x.co', 'AUTOR')
+        self.admin = usuario_con_rol('admin350@x.co', 'ADMIN')
+        self.evaluador = usuario_con_rol('eva350@x.co', 'COMITE')
+
+        self.articulo1 = crear_articulo(
+            self.conf, self.linea, self.autor,
+            titulo='Artículo aceptado', estado='ACEPTADO'
+        )
+        self.articulo2 = crear_articulo(
+            self.conf, self.linea, self.autor,
+            titulo='Artículo en revisión', estado='EN_REVISION'
+        )
+        self.articulo_ajeno = crear_articulo(
+            self.conf, self.linea, self.otro_autor,
+            titulo='Artículo ajeno', estado='REGISTRADO'
+        )
+
+    def test_calcula_indicadores_de_articulos_propios(self):
+        resultado = consultar_indicadores_autor(self.autor)
+
+        self.assertEqual(resultado['total_articulos'], 2)
+        self.assertEqual(
+            resultado['articulos_por_estado'],
+            {'ACEPTADO': 1, 'EN_REVISION': 1}
+        )
+
+    def test_autor_sin_articulos_recibe_indicadores_en_cero(self):
+        autor_vacio = usuario_con_rol('autor350vacio@x.co', 'AUTOR')
+
+        resultado = consultar_indicadores_autor(autor_vacio)
+
+        self.assertEqual(resultado['total_articulos'], 0)
+        self.assertEqual(resultado['articulos_por_estado'], {})
+        self.assertEqual(
+            resultado['evaluaciones'],
+            {
+                'total_asignaciones': 0,
+                'pendientes_aceptacion': 0,
+                'asignaciones_aceptadas': 0,
+                'total_evaluaciones': 0,
+                'decisiones': {'aceptar': 0, 'rechazar': 0},
+            }
+        )
+
+    def test_no_incluye_indicadores_de_otros_autores(self):
+        resultado = consultar_indicadores_autor(self.autor)
+
+        self.assertNotIn(
+            'REGISTRADO',
+            resultado['articulos_por_estado']
+        )
+        self.assertEqual(resultado['total_articulos'], 2)
