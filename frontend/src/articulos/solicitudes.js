@@ -157,6 +157,16 @@ function mensajeErrorDeshabilitacion(error, accion) {
   return detalle || `No fue posible ${accion}.`;
 }
 
+function crearErrorDeshabilitacion(error, accion) {
+  const resultado = new Error(mensajeErrorDeshabilitacion(error, accion), {
+    cause: error,
+  });
+  if (axios.isAxiosError(error)) {
+    resultado.status = error.response?.status;
+  }
+  return resultado;
+}
+
 export async function consultarDeshabilitacionArticulo(
   token,
   idArticulo,
@@ -190,10 +200,7 @@ export async function consultarDeshabilitacionArticulo(
     }
     return datos;
   } catch (error) {
-    throw new Error(
-      mensajeErrorDeshabilitacion(error, "consultar la deshabilitación"),
-      { cause: error },
-    );
+    throw crearErrorDeshabilitacion(error, "consultar la deshabilitación");
   }
 }
 
@@ -220,10 +227,7 @@ export async function deshabilitarArticulo(token, idArticulo, rolActivo) {
     }
     return respuesta.data;
   } catch (error) {
-    throw new Error(
-      mensajeErrorDeshabilitacion(error, "deshabilitar el artículo"),
-      { cause: error },
-    );
+    throw crearErrorDeshabilitacion(error, "deshabilitar el artículo");
   }
 }
 

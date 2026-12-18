@@ -172,6 +172,7 @@ function ListadoArticulos({ modo = "todos" }) {
   const [errorDeshabilitacion, setErrorDeshabilitacion] = useState("");
   const [resultadoDeshabilitacion, setResultadoDeshabilitacion] =
     useState("");
+  const [mensajeOperacion, setMensajeOperacion] = useState(null);
 
   useEffect(() => {
     let activo = true;
@@ -247,6 +248,7 @@ function ListadoArticulos({ modo = "todos" }) {
   }
 
   async function prepararDeshabilitacion(articulo) {
+    setMensajeOperacion(null);
     setArticuloParaDeshabilitar(articulo);
     setConsultaDeshabilitacion(null);
     setErrorDeshabilitacion("");
@@ -297,17 +299,44 @@ function ListadoArticulos({ modo = "todos" }) {
         sesion?.rolActivo,
       );
       setResultadoDeshabilitacion(resultado.mensaje);
+      setMensajeOperacion({ tipo: "exito", texto: resultado.mensaje });
       setArticulos((actuales) =>
         actuales.filter(
           (articulo) => articulo.id !== articuloParaDeshabilitar.id,
         ),
       );
     } catch (errorOperacion) {
-      setErrorDeshabilitacion(
+      const mensaje =
         errorOperacion instanceof Error
           ? errorOperacion.message
-          : "No se pudo deshabilitar el artículo.",
-      );
+          : "No se pudo deshabilitar el artículo.";
+      const estadoHttp = errorOperacion?.status;
+      const bloqueado = estadoHttp === 403 || estadoHttp === 409;
+
+      setErrorDeshabilitacion(mensaje);
+      setMensajeOperacion({
+        tipo: bloqueado ? "bloqueo" : "error",
+        texto: mensaje,
+      });
+
+      if (estadoHttp === 409) {
+        setConsultaDeshabilitacion((actual) => ({
+          ...actual,
+          puede_deshabilitar: false,
+          mensaje,
+        }));
+        setArticulos((actuales) =>
+          actuales.filter(
+            (articulo) => articulo.id !== articuloParaDeshabilitar.id,
+          ),
+        );
+      }
+
+      if (estadoHttp === 409 || !estadoHttp || estadoHttp >= 500) {
+        setCargando(true);
+        setError("");
+        setIntento((actual) => actual + 1);
+      }
     } finally {
       setProcesandoDeshabilitacion(false);
     }
@@ -418,6 +447,29 @@ function ListadoArticulos({ modo = "todos" }) {
         </section>
         <section className="overflow-hidden bg-panel shadow-md">
           <div className="h-1 w-full bg-gradient-to-r from-brand via-highlight to-brand" />
+
+          {mensajeOperacion && (
+            <div
+              role={mensajeOperacion.tipo === "exito" ? "status" : "alert"}
+              className={`flex items-start justify-between gap-4 border-b px-5 py-4 text-sm ${
+                mensajeOperacion.tipo === "exito"
+                  ? "border-emerald-300 bg-emerald-50 text-emerald-950"
+                  : mensajeOperacion.tipo === "bloqueo"
+                    ? "border-amber-300 bg-amber-50 text-amber-950"
+                    : "border-red-300 bg-red-50 text-red-950"
+              }`}
+            >
+              <p>{mensajeOperacion.texto}</p>
+              <button
+                type="button"
+                onClick={() => setMensajeOperacion(null)}
+                aria-label="Cerrar mensaje"
+                className="shrink-0 rounded px-2 py-1 font-bold transition-colors hover:bg-black/5"
+              >
+                ×
+              </button>
+            </div>
+          )}
 
           {config.conFiltros && (
             <div className="grid gap-4 border-b-2 border-line bg-soft/40 px-4 py-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end sm:px-6">
