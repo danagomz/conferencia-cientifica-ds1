@@ -182,7 +182,9 @@ export async function consultarDeshabilitacionArticulo(
     if (
       !datos ||
       typeof datos.puede_deshabilitar !== "boolean" ||
-      typeof datos.titulo !== "string"
+      typeof datos.titulo !== "string" ||
+      (datos.puede_deshabilitar && typeof datos.advertencia !== "string") ||
+      (!datos.puede_deshabilitar && typeof datos.mensaje !== "string")
     ) {
       throw new Error("El servidor devolvió datos de deshabilitación inválidos.");
     }
@@ -190,6 +192,36 @@ export async function consultarDeshabilitacionArticulo(
   } catch (error) {
     throw new Error(
       mensajeErrorDeshabilitacion(error, "consultar la deshabilitación"),
+      { cause: error },
+    );
+  }
+}
+
+export async function deshabilitarArticulo(token, idArticulo, rolActivo) {
+  if (!token) throw new Error("Inicie sesión para deshabilitar un artículo.");
+  if (!idArticulo) throw new Error("No se indicó el artículo.");
+  if (rolActivo !== ROL_COMITE) {
+    throw new Error("Solo un miembro autorizado del comité puede deshabilitar artículos.");
+  }
+
+  try {
+    const respuesta = await axios.post(
+      `${URL_ARTICULOS}${idArticulo}/deshabilitar/`,
+      { confirmar: true },
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "X-Rol-Activo": rolActivo,
+        },
+      },
+    );
+    if (typeof respuesta.data?.mensaje !== "string") {
+      throw new Error("El servidor no confirmó la deshabilitación del artículo.");
+    }
+    return respuesta.data;
+  } catch (error) {
+    throw new Error(
+      mensajeErrorDeshabilitacion(error, "deshabilitar el artículo"),
       { cause: error },
     );
   }

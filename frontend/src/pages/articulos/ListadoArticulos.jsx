@@ -7,6 +7,7 @@ import {
   obtenerCriteriosFiltrado,
   listarArticulosPropios,
   consultarDeshabilitacionArticulo,
+  deshabilitarArticulo,
 } from "../../articulos/solicitudes";
 import { useAutenticacion } from "../../autenticacion/useAutenticacion";
 import { ROLES_DISPONIBLES } from "../../autenticacion/roles";
@@ -166,7 +167,11 @@ function ListadoArticulos({ modo = "todos" }) {
     useState(null);
   const [consultaDeshabilitacion, setConsultaDeshabilitacion] = useState(null);
   const [cargandoDeshabilitacion, setCargandoDeshabilitacion] = useState(false);
+  const [procesandoDeshabilitacion, setProcesandoDeshabilitacion] =
+    useState(false);
   const [errorDeshabilitacion, setErrorDeshabilitacion] = useState("");
+  const [resultadoDeshabilitacion, setResultadoDeshabilitacion] =
+    useState("");
 
   useEffect(() => {
     let activo = true;
@@ -245,6 +250,7 @@ function ListadoArticulos({ modo = "todos" }) {
     setArticuloParaDeshabilitar(articulo);
     setConsultaDeshabilitacion(null);
     setErrorDeshabilitacion("");
+    setResultadoDeshabilitacion("");
     setCargandoDeshabilitacion(true);
 
     try {
@@ -266,10 +272,45 @@ function ListadoArticulos({ modo = "todos" }) {
   }
 
   function cerrarDeshabilitacion() {
-    if (cargandoDeshabilitacion) return;
+    if (cargandoDeshabilitacion || procesandoDeshabilitacion) return;
     setArticuloParaDeshabilitar(null);
     setConsultaDeshabilitacion(null);
     setErrorDeshabilitacion("");
+    setResultadoDeshabilitacion("");
+  }
+
+  async function confirmarDeshabilitacion() {
+    if (
+      !articuloParaDeshabilitar ||
+      !consultaDeshabilitacion?.puede_deshabilitar ||
+      procesandoDeshabilitacion
+    ) {
+      return;
+    }
+
+    setErrorDeshabilitacion("");
+    setProcesandoDeshabilitacion(true);
+    try {
+      const resultado = await deshabilitarArticulo(
+        sesion?.tokenAcceso,
+        articuloParaDeshabilitar.id,
+        sesion?.rolActivo,
+      );
+      setResultadoDeshabilitacion(resultado.mensaje);
+      setArticulos((actuales) =>
+        actuales.filter(
+          (articulo) => articulo.id !== articuloParaDeshabilitar.id,
+        ),
+      );
+    } catch (errorOperacion) {
+      setErrorDeshabilitacion(
+        errorOperacion instanceof Error
+          ? errorOperacion.message
+          : "No se pudo deshabilitar el artículo.",
+      );
+    } finally {
+      setProcesandoDeshabilitacion(false);
+    }
   }
 
   const total = articulos.length;
@@ -755,10 +796,18 @@ function ListadoArticulos({ modo = "todos" }) {
                   {errorDeshabilitacion}
                 </p>
               ) : consultaDeshabilitacion?.puede_deshabilitar ? (
-                <p className="mt-3 text-sm text-muted">
-                  La consulta confirmó que esta acción está disponible para el
-                  artículo.
-                </p>
+                <>
+                  <div className="mt-4 rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-950">
+                    <p className="font-bold">Acción irreversible</p>
+                    <p className="mt-1">
+                      {consultaDeshabilitacion.advertencia}
+                    </p>
+                  </div>
+                  <p className="mt-3 text-sm text-muted">
+                    El historial del artículo se conservará. Confirma solo si
+                    deseas continuar.
+                  </p>
+                </>
               ) : (
                 <p role="alert" className="mt-4 text-sm text-red-800">
                   {consultaDeshabilitacion?.mensaje ??
@@ -766,15 +815,44 @@ function ListadoArticulos({ modo = "todos" }) {
                 </p>
               )}
 
-              <div className="mt-6 flex justify-end">
-                <button
-                  type="button"
-                  onClick={cerrarDeshabilitacion}
-                  disabled={cargandoDeshabilitacion}
-                  className="inline-flex min-h-10 items-center rounded-full border border-line bg-panel px-5 text-sm font-semibold text-fg transition-colors hover:bg-soft disabled:cursor-not-allowed disabled:opacity-60"
+              {resultadoDeshabilitacion && (
+                <p
+                  role="status"
+                  className="mt-4 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm font-semibold text-emerald-950"
                 >
-                  Cerrar
-                </button>
+                  {resultadoDeshabilitacion}
+                </p>
+              )}
+
+              <div className="mt-6 flex justify-end">
+                <div className="flex flex-wrap justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={cerrarDeshabilitacion}
+                    disabled={
+                      cargandoDeshabilitacion || procesandoDeshabilitacion
+                    }
+                    className="inline-flex min-h-10 items-center rounded-full border border-line bg-panel px-5 text-sm font-semibold text-fg transition-colors hover:bg-soft disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {resultadoDeshabilitacion ? "Cerrar" : "Cancelar"}
+                  </button>
+                  {!resultadoDeshabilitacion && (
+                    <button
+                      type="button"
+                      onClick={confirmarDeshabilitacion}
+                      disabled={
+                        cargandoDeshabilitacion ||
+                        procesandoDeshabilitacion ||
+                        !consultaDeshabilitacion?.puede_deshabilitar
+                      }
+                      className="inline-flex min-h-10 items-center rounded-full border border-red-800 bg-red-800 px-5 text-sm font-bold text-white transition-colors hover:bg-red-950 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {procesandoDeshabilitacion
+                        ? "Deshabilitando…"
+                        : "Sí, deshabilitar artículo"}
+                    </button>
+                  )}
+                </div>
               </div>
             </section>
           </div>
