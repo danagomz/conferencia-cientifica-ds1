@@ -4,6 +4,7 @@ const URL_API = import.meta.env.VITE_API_URL ?? "/api";
 const URL_ARTICULOS = `${URL_API}/articulos/`;
 const URL_FILTROS = `${URL_ARTICULOS}filtros/`;
 const URL_ARTICULOS_PROPIOS = `${URL_ARTICULOS}propios/`;
+const ROL_COMITE = "COMITE";
 
 function mensajeErrorConsulta(error) {
   if (!axios.isAxiosError(error)) throw error;
@@ -113,6 +114,85 @@ export async function listarArticulosPropios(token) {
   }
 
   return resultados;
+}
+
+function mensajeErrorDeshabilitacion(error, accion) {
+  if (!axios.isAxiosError(error)) throw error;
+
+  const estado = error.response?.status;
+  const datos = error.response?.data;
+  const detalle =
+    typeof datos?.detail === "string"
+      ? datos.detail
+      : typeof datos?.mensaje === "string"
+        ? datos.mensaje
+        : "";
+
+  if (!error.response) {
+    return `No fue posible establecer conexión para ${accion}. Compruebe su conexión e intente de nuevo.`;
+  }
+  if (estado === 401) return "Su sesión caducó. Inicie sesión nuevamente.";
+  if (estado === 403) {
+    return detalle || "Solo un miembro autorizado del comité puede deshabilitar artículos.";
+  }
+  if (estado === 404) {
+    return detalle || "El artículo no existe o ya no está disponible.";
+  }
+  if (estado === 409) {
+    return detalle || "El artículo ya está deshabilitado y no se puede reactivar.";
+  }
+  if (estado >= 500) {
+    return "El servidor no pudo completar la solicitud. Intente de nuevo más tarde.";
+  }
+
+  if (datos && typeof datos === "object") {
+    for (const valor of Object.values(datos)) {
+      if (typeof valor === "string" && valor.trim()) return valor;
+      if (Array.isArray(valor) && typeof valor[0] === "string") {
+        return valor[0];
+      }
+    }
+  }
+
+  return detalle || `No fue posible ${accion}.`;
+}
+
+export async function consultarDeshabilitacionArticulo(
+  token,
+  idArticulo,
+  rolActivo,
+) {
+  if (!token) throw new Error("Inicie sesión para deshabilitar un artículo.");
+  if (!idArticulo) throw new Error("No se indicó el artículo.");
+  if (rolActivo !== ROL_COMITE) {
+    throw new Error("Solo un miembro autorizado del comité puede deshabilitar artículos.");
+  }
+
+  try {
+    const respuesta = await axios.get(
+      `${URL_ARTICULOS}${idArticulo}/deshabilitar/`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "X-Rol-Activo": rolActivo,
+        },
+      },
+    );
+    const datos = respuesta.data;
+    if (
+      !datos ||
+      typeof datos.puede_deshabilitar !== "boolean" ||
+      typeof datos.titulo !== "string"
+    ) {
+      throw new Error("El servidor devolvió datos de deshabilitación inválidos.");
+    }
+    return datos;
+  } catch (error) {
+    throw new Error(
+      mensajeErrorDeshabilitacion(error, "consultar la deshabilitación"),
+      { cause: error },
+    );
+  }
 }
 
 // ───────────── HU-014 · Versiones e historial del artículo (SDGC-192) ─────────────

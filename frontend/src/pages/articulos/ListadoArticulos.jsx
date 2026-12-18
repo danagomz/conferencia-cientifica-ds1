@@ -6,6 +6,7 @@ import {
   listarArticulos,
   obtenerCriteriosFiltrado,
   listarArticulosPropios,
+  consultarDeshabilitacionArticulo,
 } from "../../articulos/solicitudes";
 import { useAutenticacion } from "../../autenticacion/useAutenticacion";
 import { ROLES_DISPONIBLES } from "../../autenticacion/roles";
@@ -161,6 +162,11 @@ function ListadoArticulos({ modo = "todos" }) {
   const [sinEvaluadores, setSinEvaluadores] = useState(false);
   const [criterios, setCriterios] = useState({ lineas: [], estados: [] });
   const [lineaExpandida, setLineaExpandida] = useState(null);
+  const [articuloParaDeshabilitar, setArticuloParaDeshabilitar] =
+    useState(null);
+  const [consultaDeshabilitacion, setConsultaDeshabilitacion] = useState(null);
+  const [cargandoDeshabilitacion, setCargandoDeshabilitacion] = useState(false);
+  const [errorDeshabilitacion, setErrorDeshabilitacion] = useState("");
 
   useEffect(() => {
     let activo = true;
@@ -233,6 +239,37 @@ function ListadoArticulos({ modo = "todos" }) {
     setError("");
     setCargando(true);
     setIntento((n) => n + 1);
+  }
+
+  async function prepararDeshabilitacion(articulo) {
+    setArticuloParaDeshabilitar(articulo);
+    setConsultaDeshabilitacion(null);
+    setErrorDeshabilitacion("");
+    setCargandoDeshabilitacion(true);
+
+    try {
+      const datos = await consultarDeshabilitacionArticulo(
+        sesion?.tokenAcceso,
+        articulo.id,
+        sesion?.rolActivo,
+      );
+      setConsultaDeshabilitacion(datos);
+    } catch (errorConsulta) {
+      setErrorDeshabilitacion(
+        errorConsulta instanceof Error
+          ? errorConsulta.message
+          : "No se pudo consultar la disponibilidad para deshabilitar el artículo.",
+      );
+    } finally {
+      setCargandoDeshabilitacion(false);
+    }
+  }
+
+  function cerrarDeshabilitacion() {
+    if (cargandoDeshabilitacion) return;
+    setArticuloParaDeshabilitar(null);
+    setConsultaDeshabilitacion(null);
+    setErrorDeshabilitacion("");
   }
 
   const total = articulos.length;
@@ -470,8 +507,14 @@ function ListadoArticulos({ modo = "todos" }) {
                     ? `${nombres[0]} +${nombres.length - 1}`
                     : (nombres[0] ?? "");
 
-                const correoActual = sesion?.usuario?.correo?.toLowerCase();
+                const correoActual = sesion?.usuario?.correo
+                  ?.trim()
+                  .toLowerCase();
 
+                const esAutorDelArticulo = art.autores.some(
+                  (autor) =>
+                    autor.email?.trim().toLowerCase() === correoActual,
+                );
                 const coautores = art.autores.filter(
                   (autor) => autor.email?.toLowerCase() !== correoActual,
                 );
@@ -536,6 +579,18 @@ function ListadoArticulos({ modo = "todos" }) {
                             >
                               Ver resultado de publicación
                             </Link>
+                          )}
+                          {!esAutorDelArticulo && Boolean(correoActual) && (
+                            <button
+                              type="button"
+                              onClick={(evento) => {
+                                evento.stopPropagation();
+                                prepararDeshabilitacion(art);
+                              }}
+                              className="relative z-20 inline-flex min-h-8 items-center whitespace-nowrap rounded-full border border-red-300 bg-panel px-3.5 py-1 text-xs font-bold text-red-800 transition-colors hover:bg-red-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700"
+                            >
+                              Deshabilitar artículo
+                            </button>
                           )}
                           {art.evaluadores_asignados !== undefined && (
                             <span className="inline-flex w-fit items-center whitespace-nowrap text-xs font-semibold text-muted">
@@ -650,6 +705,80 @@ function ListadoArticulos({ modo = "todos" }) {
           idArticulo={idDetalle}
           alCerrar={cerrarDetalle}
         />{" "}
+        {articuloParaDeshabilitar && (
+          <div
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4"
+            onMouseDown={(evento) => {
+              if (evento.target === evento.currentTarget) {
+                cerrarDeshabilitacion();
+              }
+            }}
+          >
+            <section
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="titulo-deshabilitar-articulo"
+              className="w-full max-w-xl rounded-xl bg-panel p-6 shadow-2xl"
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-widest text-brand">
+                    Acción del comité
+                  </p>
+                  <h2
+                    id="titulo-deshabilitar-articulo"
+                    className="mt-2 text-xl font-bold text-fg"
+                  >
+                    Deshabilitar artículo
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={cerrarDeshabilitacion}
+                  disabled={cargandoDeshabilitacion}
+                  aria-label="Cerrar"
+                  className="rounded-md px-2 py-1 text-xl leading-none text-muted transition-colors hover:bg-soft hover:text-fg disabled:cursor-not-allowed"
+                >
+                  ×
+                </button>
+              </div>
+
+              <p className="mt-4 text-sm font-semibold text-fg">
+                {articuloParaDeshabilitar.titulo}
+              </p>
+              {cargandoDeshabilitacion ? (
+                <p role="status" className="mt-4 text-sm text-muted">
+                  Consultando si el artículo puede deshabilitarse…
+                </p>
+              ) : errorDeshabilitacion ? (
+                <p role="alert" className="mt-4 text-sm text-red-800">
+                  {errorDeshabilitacion}
+                </p>
+              ) : consultaDeshabilitacion?.puede_deshabilitar ? (
+                <p className="mt-3 text-sm text-muted">
+                  La consulta confirmó que esta acción está disponible para el
+                  artículo.
+                </p>
+              ) : (
+                <p role="alert" className="mt-4 text-sm text-red-800">
+                  {consultaDeshabilitacion?.mensaje ??
+                    "No es posible deshabilitar este artículo."}
+                </p>
+              )}
+
+              <div className="mt-6 flex justify-end">
+                <button
+                  type="button"
+                  onClick={cerrarDeshabilitacion}
+                  disabled={cargandoDeshabilitacion}
+                  className="inline-flex min-h-10 items-center rounded-full border border-line bg-panel px-5 text-sm font-semibold text-fg transition-colors hover:bg-soft disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  Cerrar
+                </button>
+              </div>
+            </section>
+          </div>
+        )}
       </main>
     </div>
   );
