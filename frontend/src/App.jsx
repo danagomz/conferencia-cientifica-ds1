@@ -229,16 +229,9 @@ function Aplicacion() {
         <Routes>
           <Route path="/login" element={<PaginaInicioSesion />} />
           <Route path="/registro-autor" element={<RegistroAutor />} />
-          <Route
-            element={
-              <RequiereSesion>
-                <AgendaGeneral />
-              </RequiereSesion>
-            }
-            path="/agenda"
-          />
 
           <Route element={<RequiereSesion />}>
+            <Route path="/agenda" element={<AgendaGeneral />} />
             <Route path={RUTA_ELEGIR_ROL} element={<PaginaSeleccionRol />} />
             <Route
               path="/autor/articulos/nuevo"
