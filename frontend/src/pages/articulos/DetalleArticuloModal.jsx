@@ -425,72 +425,91 @@ function ProgramacionArticulo({ idArticulo, token, rolActivo }) {
   return (
     <section
       aria-labelledby="titulo-programacion-articulo"
-      className="mt-8 border-t border-line pt-6"
+      className="mt-8 rounded-2xl border border-line bg-panel p-5 shadow-sm sm:p-7"
     >
-      <h3
-        id="titulo-programacion-articulo"
-        className="text-lg font-bold text-fg"
-      >
-        Programación en la agenda
-      </h3>
+      <div>
+        <p className="text-xs font-bold uppercase tracking-[0.16em] text-highlight">
+          Información de presentación
+        </p>
+
+        <h3
+          id="titulo-programacion-articulo"
+          className="mt-1 font-display text-xl font-bold text-fg"
+        >
+          Programación en la agenda
+        </h3>
+
+        <p className="mt-2 text-sm text-muted">
+          Consulta el día, horario y lugar asignados para la presentación de
+          este artículo.
+        </p>
+      </div>
 
       {!consultaActual ? (
-        <p role="status" className="mt-3 text-sm text-muted">
+        <p
+          role="status"
+          className="mt-5 rounded-lg border border-line bg-page p-4 text-sm text-muted"
+        >
           Consultando la programación del artículo…
         </p>
       ) : consultaActual.error ? (
-        <p role="alert" className="mt-3 text-sm text-red-800">
+        <p
+          role="alert"
+          className="mt-5 rounded-lg border border-line bg-page p-4 text-sm text-red-700"
+        >
           {consultaActual.error}
         </p>
       ) : estaProgramado ? (
         <dl
           data-testid="programacion-articulo"
-          className="mt-3 grid gap-4 border border-line bg-panel p-4 sm:grid-cols-2"
+          className="mt-5 grid gap-3 sm:grid-cols-2"
         >
-          <div>
+          <div className="rounded-lg border border-line bg-page p-4">
             <dt className="text-xs font-bold uppercase tracking-wider text-muted">
-              Día
+              Día de presentación
             </dt>
-            <dd className="mt-1 text-sm font-semibold text-fg">
-              Día {programacion.dia?.orden ?? "-"} ·{" "}
-              {formatearFechaProgramacion(programacion.dia?.fecha)}
+            <dd className="mt-2 text-sm font-semibold text-fg">
+              Día {programacion.dia?.orden ?? "-"}
+              <span className="mt-1 block font-normal">
+                {formatearFechaProgramacion(programacion.dia?.fecha)}
+              </span>
             </dd>
           </div>
 
-          <div>
+          <div className="rounded-lg border border-line bg-page p-4">
             <dt className="text-xs font-bold uppercase tracking-wider text-muted">
-              Horario de la presentación
+              Horario de presentación
             </dt>
-            <dd className="mt-1 text-sm font-semibold tabular-nums text-fg">
+            <dd className="mt-2 text-sm font-semibold tabular-nums text-fg">
               {formatearHora(programacion.hora_inicio)} –{" "}
               {formatearHora(programacion.hora_fin)}
             </dd>
           </div>
 
-          <div>
+          <div className="rounded-lg border border-line bg-page p-4">
             <dt className="text-xs font-bold uppercase tracking-wider text-muted">
-              Sala
+              Sala asignada
             </dt>
-            <dd className="mt-1 text-sm font-semibold text-fg">
+            <dd className="mt-2 text-sm font-semibold text-fg">
               {programacion.sala?.nombre || "Sala no disponible"}
             </dd>
           </div>
 
-          <div>
+          <div className="rounded-lg border border-line bg-page p-4">
             <dt className="text-xs font-bold uppercase tracking-wider text-muted">
               Sesión
             </dt>
-            <dd className="mt-1 text-sm font-semibold tabular-nums text-fg">
+            <dd className="mt-2 text-sm font-semibold tabular-nums text-fg">
               {formatearHora(programacion.sesion?.hora_inicio)} –{" "}
               {formatearHora(programacion.sesion?.hora_fin)}
             </dd>
           </div>
 
-          <div className="sm:col-span-2">
+          <div className="rounded-lg border border-line bg-page p-4 sm:col-span-2">
             <dt className="text-xs font-bold uppercase tracking-wider text-muted">
-              Línea temática de la sesión
+              Línea temática
             </dt>
-            <dd className="mt-1 text-sm font-semibold text-fg">
+            <dd className="mt-2 text-sm font-semibold text-fg">
               {programacion.linea_tematica?.nombre || "Línea no disponible"}
             </dd>
           </div>
@@ -498,7 +517,7 @@ function ProgramacionArticulo({ idArticulo, token, rolActivo }) {
       ) : (
         <p
           data-testid="programacion-articulo-mensaje"
-          className="mt-3 text-sm text-muted"
+          className="mt-5 rounded-lg border border-line bg-page p-4 text-sm text-muted"
         >
           {datos?.mensaje ||
             (datos?.estado_programacion === AGENDA_NO_PUBLICADA
