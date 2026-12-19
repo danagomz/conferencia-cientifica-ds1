@@ -13,7 +13,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from articulos.estado_aval import ESTADO_CON_AVAL_PRESENTACION
+from articulos.estados_programacion import ESTADOS_CON_PROGRAMACION
 from articulos.models import AutorArticulo
 
 from .models import (
@@ -56,7 +56,7 @@ def consultar_agenda_publicada(id_conferencia):
         PresentacionAgenda.objects
         .filter(
             id_articulo__habilitado=True,
-            id_articulo__estado_articulo=ESTADO_CON_AVAL_PRESENTACION,
+            id_articulo__estado_articulo__in=ESTADOS_CON_PROGRAMACION,
         )
         .select_related('id_articulo')
         .prefetch_related(

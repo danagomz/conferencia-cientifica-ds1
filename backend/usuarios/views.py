@@ -4,7 +4,9 @@ from rest_framework.views import APIView
 
 from .filtros import aplicar_filtros, criterios_de_filtrado
 from .permisos_consulta import PuedeConsultarUsuarios, usuarios_visibles
+from .eliminacion_usuario import eliminar_usuario
 from .permisos_edicion import PuedeEditarUsuario
+from .permisos_eliminacion import PuedeEliminarUsuario
 from .permissions import EsAdminOComite
 from .serializers import (
     UsuarioCrearSerializer,
@@ -47,12 +49,18 @@ class UsuarioDetalleView(APIView):
 
     PATCH /api/usuarios/<pk>/:
     Actualiza un usuario según los permisos y el rol activo.
+
+    DELETE /api/usuarios/<pk>/:
+    Elimina o desactiva un usuario (HU-005, SDGC-92).
     """
 
     def get_permissions(self):
         # SDGC-86: la edición tiene su propio control de permisos.
         if self.request.method == 'PATCH':
             return [PuedeEditarUsuario()]
+        # SDGC-411: eliminar tiene su propio control de permisos.
+        if self.request.method == 'DELETE':
+            return [PuedeEliminarUsuario()]
         return [PuedeConsultarUsuarios()]
 
     def obtener_usuario_visible(self, request, pk):
@@ -99,6 +107,9 @@ class UsuarioDetalleView(APIView):
             respuesta.data,
             status=status.HTTP_200_OK,
         )
+
+    def delete(self, request, pk):
+        return eliminar_usuario(request, pk, self)
 
 
 class UsuarioFiltrosView(APIView):

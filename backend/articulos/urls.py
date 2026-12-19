@@ -9,6 +9,9 @@ from .views import (
     ArticulosPropiosView,
     AsignarEvaluadoresView,
 )
+from .programacion_articulo import ProgramacionArticuloView
+from .servicio_indicadores import IndicadoresArticulosDashboardView
+from .servicio_revision import IndicadoresRevisionDashboardView
 from .seleccion_evaluadores import CandidatosEvaluadoresView
 from .asignaciones_evaluador import MisAsignacionesView
 from .decision_comite import DecisionComiteView, DecisionParaAutorView, NotificacionesDecisionView
@@ -23,6 +26,8 @@ from .revision_final import RevisionFinalView
 from .deshabilitacion import DeshabilitarArticuloView
 
 urlpatterns = [
+    path('dashboard/articulos/', IndicadoresArticulosDashboardView.as_view(), name='dashboard-indicadores-articulos'),
+    path('dashboard/revision/', IndicadoresRevisionDashboardView.as_view(), name='dashboard-indicadores-revision'),
     path('articulos/contexto/', ArticuloContextoView.as_view(), name='articulo-contexto'),
     path('articulos/filtros/', ArticuloFiltrosView.as_view(), name='articulo-filtros'),
     path('articulos/propios/', ArticulosPropiosView.as_view(), name='articulos-propios'),
@@ -99,6 +104,11 @@ urlpatterns = [
         'articulos/<int:pk>/deshabilitar/',
         DeshabilitarArticuloView.as_view(),
         name='articulo-deshabilitar',
+    ),
+    path(
+        'articulos/<int:pk>/programacion/',
+        ProgramacionArticuloView.as_view(),
+        name='articulo-programacion',
     ),
     path(
         'recordatorios/ejecutar/',
