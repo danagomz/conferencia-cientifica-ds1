@@ -7,6 +7,17 @@ import {
 } from "../../articulos/solicitudes";
 import { consultarRevisionFinal } from "../../evaluaciones/solicitudes";
 import { obtenerEstadoEntregaFinal } from "../../articulos/entregaFinal";
+import {
+  AGENDA_NO_PUBLICADA,
+  ESTADOS_SIN_ACCESO,
+  PROGRAMADA,
+  consultarProgramacionArticulo,
+  formatearFechaProgramacion,
+  formatearHora,
+} from "../../articulos/programacion";
+
+// Roles que pueden consultar el detalle (y por tanto la programación) del artículo.
+const ROLES_CON_PROGRAMACION = ["ADMIN", "COMITE", "AUTOR"];
 
 const ESTADOS_CON_ENTREGA_FINAL = [
   "CON AVAL PARA PRESENTACIÓN",
@@ -360,6 +371,145 @@ function EntregasFinalesAutor({ idArticulo, token }) {
   );
 }
 
+// SDGC-326 (HU-025): muestra cuándo y dónde se presenta el artículo según la agenda publicada.
+// Los permisos los decide el backend: si responde 403 o 404 la sección no se muestra,
+// para no dar pistas de artículos a los que el usuario no tiene acceso.
+function ProgramacionArticulo({ idArticulo, token, rolActivo }) {
+  const [consulta, establecerConsulta] = useState(null);
+
+  useEffect(() => {
+    let activo = true;
+
+    consultarProgramacionArticulo(token, idArticulo, rolActivo)
+      .then((datos) => {
+        if (activo) {
+          establecerConsulta({
+            idArticulo: Number(idArticulo),
+            datos,
+            error: "",
+            sinAcceso: false,
+          });
+        }
+      })
+      .catch((errorConsulta) => {
+        if (activo) {
+          establecerConsulta({
+            idArticulo: Number(idArticulo),
+            datos: null,
+            error:
+              errorConsulta instanceof Error
+                ? errorConsulta.message
+                : "No fue posible consultar la programación del artículo.",
+            sinAcceso: ESTADOS_SIN_ACCESO.includes(errorConsulta?.estadoHttp),
+          });
+        }
+      });
+
+    return () => {
+      activo = false;
+    };
+  }, [idArticulo, token, rolActivo]);
+
+  const consultaActual =
+    consulta?.idArticulo === Number(idArticulo) ? consulta : null;
+
+  if (consultaActual?.sinAcceso) {
+    return null;
+  }
+
+  const datos = consultaActual?.datos;
+  const programacion = datos?.programacion;
+  const estaProgramado =
+    datos?.estado_programacion === PROGRAMADA && Boolean(programacion);
+
+  return (
+    <section
+      aria-labelledby="titulo-programacion-articulo"
+      className="mt-8 border-t border-line pt-6"
+    >
+      <h3
+        id="titulo-programacion-articulo"
+        className="text-lg font-bold text-fg"
+      >
+        Programación en la agenda
+      </h3>
+
+      {!consultaActual ? (
+        <p role="status" className="mt-3 text-sm text-muted">
+          Consultando la programación del artículo…
+        </p>
+      ) : consultaActual.error ? (
+        <p role="alert" className="mt-3 text-sm text-red-800">
+          {consultaActual.error}
+        </p>
+      ) : estaProgramado ? (
+        <dl
+          data-testid="programacion-articulo"
+          className="mt-3 grid gap-4 border border-line bg-panel p-4 sm:grid-cols-2"
+        >
+          <div>
+            <dt className="text-xs font-bold uppercase tracking-wider text-muted">
+              Día
+            </dt>
+            <dd className="mt-1 text-sm font-semibold text-fg">
+              Día {programacion.dia?.orden ?? "-"} ·{" "}
+              {formatearFechaProgramacion(programacion.dia?.fecha)}
+            </dd>
+          </div>
+
+          <div>
+            <dt className="text-xs font-bold uppercase tracking-wider text-muted">
+              Horario de la presentación
+            </dt>
+            <dd className="mt-1 text-sm font-semibold tabular-nums text-fg">
+              {formatearHora(programacion.hora_inicio)} –{" "}
+              {formatearHora(programacion.hora_fin)}
+            </dd>
+          </div>
+
+          <div>
+            <dt className="text-xs font-bold uppercase tracking-wider text-muted">
+              Sala
+            </dt>
+            <dd className="mt-1 text-sm font-semibold text-fg">
+              {programacion.sala?.nombre || "Sala no disponible"}
+            </dd>
+          </div>
+
+          <div>
+            <dt className="text-xs font-bold uppercase tracking-wider text-muted">
+              Sesión
+            </dt>
+            <dd className="mt-1 text-sm font-semibold tabular-nums text-fg">
+              {formatearHora(programacion.sesion?.hora_inicio)} –{" "}
+              {formatearHora(programacion.sesion?.hora_fin)}
+            </dd>
+          </div>
+
+          <div className="sm:col-span-2">
+            <dt className="text-xs font-bold uppercase tracking-wider text-muted">
+              Línea temática de la sesión
+            </dt>
+            <dd className="mt-1 text-sm font-semibold text-fg">
+              {programacion.linea_tematica?.nombre || "Línea no disponible"}
+            </dd>
+          </div>
+        </dl>
+      ) : (
+        <p
+          data-testid="programacion-articulo-mensaje"
+          className="mt-3 text-sm text-muted"
+        >
+          {datos?.mensaje ||
+            (datos?.estado_programacion === AGENDA_NO_PUBLICADA
+              ? "La agenda de la conferencia aún no ha sido publicada."
+              : "Este artículo todavía no tiene una presentación programada.")}
+        </p>
+      )}
+    </section>
+  );
+}
+
 function EstadoDetalle({
   cargando,
   error,
@@ -531,6 +681,14 @@ function EstadoDetalle({
             </div>
           )}
         </section>
+      )}
+
+      {ROLES_CON_PROGRAMACION.includes(rolActivo) && (
+        <ProgramacionArticulo
+          idArticulo={idArticulo}
+          token={token}
+          rolActivo={rolActivo}
+        />
       )}
 
       <section className="mt-8">
