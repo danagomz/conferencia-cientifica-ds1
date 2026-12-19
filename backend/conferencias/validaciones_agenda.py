@@ -143,6 +143,12 @@ def problemas_agenda(id_conferencia):
         problemas.extend(problemas_linea_tematica_sesion(sesion))
     for presentacion in presentaciones:
         problemas.extend(problemas_de_presentacion(presentacion))
+        if not presentacion.id_articulo.habilitado:
+            problemas.append(
+                f'«{presentacion.id_articulo.titulo}» está deshabilitado '
+                'y no puede permanecer en la agenda.'
+            )
+
         if presentacion.id_articulo.id_conferencia_id != int(id_conferencia):
             problemas.append(
                 f'«{presentacion.id_articulo.titulo}» no pertenece a esta conferencia.'
