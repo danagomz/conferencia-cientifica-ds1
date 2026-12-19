@@ -80,15 +80,41 @@ export function InicioRol({ rol }) {
         ? opcionesComite
         : opcionesAdministracion;
 
-  const tarjetasDashboard =
-    rol === "AUTOR"
-      ? ["Mis artículos", "Artículos en revisión", "Próximas fechas"]
-      : [
-          "Artículos postulados",
-          "Usuarios registrados",
-          "Revisiones pendientes",
-        ];
+  const tarjetasDashboardAutor = [
+    "Mis artículos",
+    "Artículos en revisión",
+    "Próximas fechas",
+  ];
 
+  const indicadoresDashboard = [
+    {
+      titulo: "Usuarios registrados",
+      descripcion: "Cuentas activas del sistema",
+    },
+    {
+      titulo: "Artículos postulados",
+      descripcion: "Artículos habilitados de la conferencia",
+    },
+    {
+      titulo: "Revisiones pendientes",
+      descripcion: "Asignaciones sin evaluación registrada",
+    },
+    {
+      titulo: "Avance de las evaluaciones",
+      descripcion: "Porcentaje de evaluaciones completadas",
+    },
+    {
+      titulo: "Listos para presentar",
+      descripcion: "Artículos con aval para presentación o publicación",
+    },
+  ];
+
+  const graficosDashboard = [
+    "Artículos por estado",
+    "Artículos por línea temática",
+    "Recomendaciones de los evaluadores",
+    "Estado de la revisión",
+  ];
   return (
     <div className="flex min-h-dvh overflow-x-hidden bg-page font-sans text-fg">
       {barraAbierta && (
@@ -252,26 +278,98 @@ export function InicioRol({ rol }) {
 
           <section aria-labelledby="titulo-resumen" className="mt-10">
             <h2 id="titulo-resumen" className="text-xl font-bold text-fg">
-              Resumen
+              {rol === "AUTOR" ? "Resumen" : "Indicadores generales"}
             </h2>
 
-            <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {tarjetasDashboard.map((titulo) => (
-                <article
-                  key={titulo}
-                  aria-label={titulo}
-                  className="min-h-36 border border-line bg-panel p-5 shadow-sm"
+            {rol === "AUTOR" ? (
+              <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {tarjetasDashboardAutor.map((titulo) => (
+                  <article
+                    key={titulo}
+                    aria-label={titulo}
+                    className="min-h-36 border border-line bg-panel p-5 shadow-sm"
+                  >
+                    <p className="text-xs font-bold uppercase tracking-wider text-muted">
+                      {titulo}
+                    </p>
+
+                    <div className="mt-6 h-8 w-16 animate-pulse rounded bg-soft" />
+
+                    <p className="mt-5 text-xs text-muted">
+                      Indicador pendiente
+                    </p>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <>
+                <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+                  {indicadoresDashboard.map((indicador) => (
+                    <article
+                      key={indicador.titulo}
+                      aria-label={indicador.titulo}
+                      className="min-h-40 border border-line bg-panel p-5 shadow-sm"
+                    >
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-muted">
+                        {indicador.titulo}
+                      </h3>
+
+                      <p
+                        aria-label="Valor pendiente de integración"
+                        className="mt-5 text-3xl font-bold tabular-nums text-fg"
+                      >
+                        —
+                      </p>
+
+                      <p className="mt-2 text-sm text-muted">
+                        {indicador.descripcion}
+                      </p>
+
+                      <p className="mt-3 text-xs text-muted">
+                        Dato pendiente de conexión
+                      </p>
+                    </article>
+                  ))}
+                </div>
+
+                <section
+                  aria-labelledby="titulo-graficos-dashboard"
+                  className="mt-10"
                 >
-                  <p className="text-xs font-bold uppercase tracking-wider text-muted">
-                    {titulo}
-                  </p>
+                  <h2
+                    id="titulo-graficos-dashboard"
+                    className="text-xl font-bold text-fg"
+                  >
+                    Gráficos del estado de la conferencia
+                  </h2>
 
-                  <div className="mt-6 h-8 w-16 animate-pulse rounded bg-soft" />
+                  <div className="mt-4 grid gap-4 lg:grid-cols-2">
+                    {graficosDashboard.map((titulo, indice) => (
+                      <article
+                        key={titulo}
+                        aria-labelledby={`titulo-grafico-dashboard-${indice}`}
+                        className="border border-line bg-panel p-5 shadow-sm"
+                      >
+                        <h3
+                          id={`titulo-grafico-dashboard-${indice}`}
+                          className="font-bold text-fg"
+                        >
+                          {titulo}
+                        </h3>
 
-                  <p className="mt-5 text-xs text-muted">Indicador pendiente</p>
-                </article>
-              ))}
-            </div>
+                        <div
+                          role="status"
+                          className="mt-4 flex min-h-56 items-center justify-center border border-dashed border-line bg-page p-5 text-center text-sm text-muted"
+                        >
+                          Espacio reservado. El gráfico ApexCharts se integrará
+                          en SDGC-343.
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                </section>
+              </>
+            )}
           </section>
         </main>
       </div>
