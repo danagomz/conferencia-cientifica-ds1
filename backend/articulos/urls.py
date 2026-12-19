@@ -11,6 +11,7 @@ from .views import (
 )
 from .programacion_articulo import ProgramacionArticuloView
 from .servicio_indicadores import IndicadoresArticulosDashboardView
+from .servicio_revision import IndicadoresRevisionDashboardView
 from .seleccion_evaluadores import CandidatosEvaluadoresView
 from .asignaciones_evaluador import MisAsignacionesView
 from .decision_comite import DecisionComiteView, DecisionParaAutorView, NotificacionesDecisionView
@@ -25,6 +26,7 @@ from .revision_final import RevisionFinalView
 
 urlpatterns = [
     path('dashboard/articulos/', IndicadoresArticulosDashboardView.as_view(), name='dashboard-indicadores-articulos'),
+    path('dashboard/revision/', IndicadoresRevisionDashboardView.as_view(), name='dashboard-indicadores-revision'),
     path('articulos/contexto/', ArticuloContextoView.as_view(), name='articulo-contexto'),
     path('articulos/filtros/', ArticuloFiltrosView.as_view(), name='articulo-filtros'),
     path('articulos/propios/', ArticulosPropiosView.as_view(), name='articulos-propios'),
