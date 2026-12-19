@@ -21,7 +21,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from articulos.estado_aval import ESTADO_CON_AVAL_PRESENTACION
+from articulos.estados_programacion import ESTADOS_CON_PROGRAMACION
 from usuarios.permissions import EsAdminOComite
 
 from .models import Conferencia, PresentacionAgenda
@@ -44,7 +44,7 @@ def problemas_de_articulos_programados(id_conferencia):
         f'«{p.id_articulo.titulo}» ya no está habilitado para presentarse.'
         for p in presentaciones
         if not p.id_articulo.habilitado
-        or p.id_articulo.estado_articulo != ESTADO_CON_AVAL_PRESENTACION
+        or p.id_articulo.estado_articulo not in ESTADOS_CON_PROGRAMACION
     ]
 
 

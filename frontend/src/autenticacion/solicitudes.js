@@ -791,6 +791,106 @@ export async function obtenerUsuarios(token, rolActivo, filtros = {}) {
   }
 }
 
+function extraerMensajeEliminacion(datos) {
+  if (typeof datos === "string") return datos.trim();
+  if (Array.isArray(datos)) {
+    return datos.map(extraerMensajeEliminacion).filter(Boolean).join(" ");
+  }
+  if (datos && typeof datos === "object") {
+    const mensaje = datos.mensaje ?? datos.detail ?? datos.error;
+    if (mensaje) return extraerMensajeEliminacion(mensaje);
+    return Object.values(datos)
+      .map(extraerMensajeEliminacion)
+      .filter(Boolean)
+      .join(" ");
+  }
+  return "";
+}
+
+function crearErrorEliminacionUsuario(error, operacion) {
+  if (!axios.isAxiosError(error)) throw error;
+
+  const estado = error.response?.status;
+  const datos = error.response?.data;
+  const detalle = extraerMensajeEliminacion(datos);
+  let mensaje = detalle || `No se pudo ${operacion}.`;
+
+  if (!error.response) {
+    mensaje =
+      "No fue posible conectarse al servidor. Comprueba tu conexión e inténtalo nuevamente.";
+  } else if (estado === 401) {
+    mensaje = "Tu sesión ha vencido. Inicia sesión nuevamente.";
+  } else if (estado === 403) {
+    mensaje = detalle || "No tienes permiso para eliminar esta cuenta.";
+  } else if (estado === 404) {
+    mensaje = "La cuenta ya no existe o no está disponible.";
+  } else if (estado >= 500) {
+    mensaje = "El servidor no pudo completar la operación. Inténtalo más tarde.";
+  }
+
+  const errorSolicitud = new Error(mensaje, { cause: error });
+  errorSolicitud.estadoHttp = estado;
+  errorSolicitud.codigo = datos?.codigo;
+  errorSolicitud.datosRespuesta = datos;
+  throw errorSolicitud;
+}
+
+export async function consultarPrevisionEliminacionUsuario({
+  id,
+  token,
+  rolActivo,
+}) {
+  if (!id) throw new Error("No se indicó la cuenta que se desea eliminar.");
+  if (!token) throw new Error("Inicia sesión para consultar esta operación.");
+  if (!rolActivo) {
+    throw new Error("Selecciona un rol activo antes de consultar usuarios.");
+  }
+
+  try {
+    const respuesta = await axios.get(
+      `${RUTA_CONSULTAR_USUARIOS}${encodeURIComponent(id)}/eliminacion/`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "X-Rol-Activo": rolActivo,
+        },
+      },
+    );
+    if (typeof respuesta.data?.puede_continuar !== "boolean") {
+      throw new Error(
+        "El servidor no devolvió la previsión de eliminación esperada.",
+      );
+    }
+    return respuesta.data;
+  } catch (error) {
+    if (error instanceof Error && !axios.isAxiosError(error)) throw error;
+    crearErrorEliminacionUsuario(error, "consultar la eliminación de la cuenta");
+  }
+}
+
+export async function eliminarCuentaUsuario({ id, token, rolActivo }) {
+  if (!id) throw new Error("No se indicó la cuenta que se desea eliminar.");
+  if (!token) throw new Error("Inicia sesión para eliminar esta cuenta.");
+  if (!rolActivo) {
+    throw new Error("Selecciona un rol activo antes de eliminar usuarios.");
+  }
+
+  try {
+    const respuesta = await axios.delete(
+      `${RUTA_CONSULTAR_USUARIOS}${encodeURIComponent(id)}/`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "X-Rol-Activo": rolActivo,
+        },
+      },
+    );
+    return respuesta.data;
+  } catch (error) {
+    crearErrorEliminacionUsuario(error, "eliminar o desactivar la cuenta");
+  }
+}
+
 function crearErrorEdicionUsuario(error, operacion) {
   if (!axios.isAxiosError(error)) {
     throw error;

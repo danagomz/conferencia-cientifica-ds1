@@ -2,6 +2,7 @@
 from django.urls import path
 
 from .eliminacion_usuario import UsuarioEliminacionView
+from .indicadores_usuarios import IndicadoresUsuariosDashboardView
 from .registro_autor import RegistroAutorView
 from .views import (
     UsuarioCrearView,
@@ -11,6 +12,12 @@ from .views import (
 
 
 urlpatterns = [
+    path(
+        'dashboard/usuarios/',
+        IndicadoresUsuariosDashboardView.as_view(),
+        name='dashboard-indicadores-usuarios',
+    ),
+
     path(
         'usuarios/filtros/',
         UsuarioFiltrosView.as_view(),

@@ -9,6 +9,8 @@ from .views import (
     ArticulosPropiosView,
     AsignarEvaluadoresView,
 )
+from .programacion_articulo import ProgramacionArticuloView
+from .servicio_indicadores import IndicadoresArticulosDashboardView
 from .seleccion_evaluadores import CandidatosEvaluadoresView
 from .asignaciones_evaluador import MisAsignacionesView
 from .decision_comite import DecisionComiteView, DecisionParaAutorView, NotificacionesDecisionView
@@ -22,6 +24,7 @@ from .articulos_disponibles_agenda import ArticulosDisponiblesAgendaView
 from .revision_final import RevisionFinalView
 
 urlpatterns = [
+    path('dashboard/articulos/', IndicadoresArticulosDashboardView.as_view(), name='dashboard-indicadores-articulos'),
     path('articulos/contexto/', ArticuloContextoView.as_view(), name='articulo-contexto'),
     path('articulos/filtros/', ArticuloFiltrosView.as_view(), name='articulo-filtros'),
     path('articulos/propios/', ArticulosPropiosView.as_view(), name='articulos-propios'),
@@ -93,6 +96,11 @@ urlpatterns = [
         'articulos/<int:pk>/revision-final/',
         RevisionFinalView.as_view(),
         name='articulo-revision-final',
+    ),
+    path(
+        'articulos/<int:pk>/programacion/',
+        ProgramacionArticuloView.as_view(),
+        name='articulo-programacion',
     ),
     path(
         'recordatorios/ejecutar/',
