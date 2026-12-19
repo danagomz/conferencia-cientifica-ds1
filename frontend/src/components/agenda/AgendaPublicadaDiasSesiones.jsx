@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { TARJETA_CLARA } from "../../agenda/estilos";
+import { PresentacionPublica } from "./PresentacionPublica";
 
 function formatearFechaDia(fechaIso) {
   if (!fechaIso) return "";
@@ -21,18 +22,6 @@ function formatearFechaDia(fechaIso) {
 
 function formatearHoraCorta(valor) {
   return typeof valor === "string" ? valor.slice(0, 5) : "";
-}
-
-function formatearAutores(autores) {
-  if (!Array.isArray(autores)) return "Autores no disponibles";
-
-  const nombres = autores
-    .map((autor) =>
-      typeof autor?.nombre === "string" ? autor.nombre.trim() : "",
-    )
-    .filter(Boolean);
-
-  return nombres.length > 0 ? nombres.join(", ") : "Autores no disponibles";
 }
 
 export function AgendaPublicadaDiasSesiones({ dias = [] }) {
@@ -180,27 +169,11 @@ export function AgendaPublicadaDiasSesiones({ dias = [] }) {
                         key={presentacion.id_presentacion ?? indicePresentacion}
                         className="px-6 py-4"
                       >
-                        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                          <div>
-                            <h3 className="text-sm font-semibold text-fg">
-                              {presentacion.articulo?.titulo ||
-                                "Título no disponible"}
-                            </h3>
-                            <p className="mt-1 text-sm text-muted">
-                              Autores:{" "}
-                              {formatearAutores(presentacion.articulo?.autores)}
-                            </p>
-                            <p className="mt-1 text-sm tabular-nums text-muted">
-                              Horario:{" "}
-                              {formatearHoraCorta(presentacion.hora_inicio)} –{" "}
-                              {formatearHoraCorta(presentacion.hora_fin)}
-                            </p>
-                          </div>
-
-                          <p className="text-sm text-muted">
-                            Sala: {sesion.sala?.nombre || "No disponible"}
-                          </p>
-                        </div>
+                        <PresentacionPublica
+                          presentacion={presentacion}
+                          sesion={sesion}
+                          numero={indicePresentacion + 1}
+                        />
                       </li>
                     ))}
                   </ul>
