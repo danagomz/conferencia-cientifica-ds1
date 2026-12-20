@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import Chart from "react-apexcharts";
 import { listarArticulosPropios } from "../articulos/solicitudes";
 
 const ESTADOS_GRAFICO = [
@@ -63,8 +64,6 @@ export function DashboardAutor({ sesion }) {
     if (sesion?.rolActivo !== "AUTOR") return undefined;
 
     let activo = true;
-    establecerCargando(true);
-    establecerError("");
 
     listarArticulosPropios(sesion.tokenAcceso, sesion.rolActivo)
       .then((datos) => {
@@ -117,7 +116,11 @@ export function DashboardAutor({ sesion }) {
         <p className="text-sm font-medium text-red-950">{error}</p>
         <button
           type="button"
-          onClick={() => establecerIntento((actual) => actual + 1)}
+          onClick={() => {
+            establecerCargando(true);
+            establecerError("");
+            establecerIntento((actual) => actual + 1);
+          }}
           className="mt-4 rounded-md border border-red-300 px-4 py-2 text-xs font-bold text-red-950"
         >
           Reintentar
@@ -187,6 +190,116 @@ export function DashboardAutor({ sesion }) {
           <p className="mt-2 text-xs text-muted">
             {indicadores.finalizados} de {indicadores.total} completadas
           </p>
+        </article>
+      </div>
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <article className="rounded-2xl border border-line bg-panel p-4 shadow-xs sm:p-5">
+          <h3 className="text-sm font-bold text-fg">
+            Distribución por estado
+          </h3>
+          <p className="mt-1 text-xs text-muted">
+            Solo se muestran tus artículos asociados a la cuenta.
+          </p>
+          <div className="mt-3 min-h-72">
+            <Chart
+              type="donut"
+              width="100%"
+              height={260}
+              series={indicadores.distribucionEstados.map(
+                (estado) => estado.total,
+              )}
+              options={{
+                labels: indicadores.distribucionEstados.map(
+                  (estado) => estado.etiqueta,
+                ),
+                colors: indicadores.distribucionEstados.map(
+                  (estado) => estado.color,
+                ),
+                legend: {
+                  position: "bottom",
+                  fontFamily: "DM Sans, system-ui, sans-serif",
+                  labels: { colors: "#3F4045" },
+                },
+                dataLabels: { enabled: true },
+                plotOptions: {
+                  pie: {
+                    donut: {
+                      labels: {
+                        show: true,
+                        total: {
+                          show: true,
+                          label: "Artículos",
+                          color: "#02111B",
+                          formatter: () => String(indicadores.total),
+                        },
+                      },
+                    },
+                  },
+                },
+              }}
+            />
+          </div>
+        </article>
+
+        <article className="rounded-2xl border border-line bg-panel p-4 shadow-xs sm:p-5">
+          <h3 className="text-sm font-bold text-fg">
+            Avance de revisión
+          </h3>
+          <p className="mt-1 text-xs text-muted">
+            Distribución actual de las propuestas propias.
+          </p>
+          <div className="mt-3 min-h-72">
+            <Chart
+              type="bar"
+              width="100%"
+              height={260}
+              series={[
+                {
+                  name: "Artículos",
+                  data: [
+                    indicadores.porEstado.REGISTRADO ?? 0,
+                    indicadores.enRevision,
+                    indicadores.finalizados,
+                  ],
+                },
+              ]}
+              options={{
+                chart: { toolbar: { show: false } },
+                colors: ["#02111B"],
+                plotOptions: {
+                  bar: {
+                    borderRadius: 4,
+                    distributed: true,
+                    horizontal: false,
+                    columnWidth: "42%",
+                  },
+                },
+                dataLabels: { enabled: true },
+                legend: { show: false },
+                xaxis: {
+                  categories: ["Registrado", "En revisión", "Finalizado"],
+                  labels: {
+                    style: {
+                      fontFamily: "DM Sans, system-ui, sans-serif",
+                      colors: "#3F4045",
+                    },
+                  },
+                },
+                yaxis: {
+                  min: 0,
+                  forceNiceScale: true,
+                  labels: {
+                    formatter: (valor) => String(Math.round(valor)),
+                  },
+                },
+                grid: {
+                  borderColor: "#DCE3E5",
+                  strokeDashArray: 3,
+                },
+              }}
+            />
+          </div>
         </article>
       </div>
     </section>

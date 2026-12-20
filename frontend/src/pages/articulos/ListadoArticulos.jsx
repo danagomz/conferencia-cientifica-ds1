@@ -218,6 +218,7 @@ function ListadoArticulos({ modo = "todos" }) {
     estadoSeleccionado,
     sinEvaluadores,
     modo,
+    sesion?.rolActivo,
   ]);
 
   useEffect(() => {
