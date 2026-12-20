@@ -120,42 +120,6 @@ export async function listarArticulosPropios(token, rolActivo = "AUTOR") {
   return resultados;
 }
 
-const URL_DASHBOARD_AUTOR = `${URL_API}/dashboard/autor/`;
-
-export async function consultarIndicadoresAutor(token, rolActivo = "AUTOR") {
-  if (!token) {
-    throw new Error("Inicie sesión para consultar el dashboard");
-  }
-
-  if (rolActivo !== "AUTOR") {
-    throw new Error("Solo un autor activo puede consultar su dashboard");
-  }
-
-  try {
-    const respuesta = await axios.get(URL_DASHBOARD_AUTOR, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "X-Rol-Activo": rolActivo,
-      },
-    });
-
-    const indicadores = respuesta.data;
-
-    if (
-        !indicadores ||
-        typeof indicadores.total_articulos !== "number" ||
-        !indicadores.articulos_por_estado ||
-        typeof indicadores.evaluaciones !== "object"
-    ) {
-      throw new Error("El servidor devolvió indicadores inválidos");
-    }
-
-    return indicadores;
-  } catch (error) {
-    throw new Error(mensajeErrorConsulta(error), { cause: error });
-  }
-}
-
 function mensajeErrorDeshabilitacion(error, accion) {
   if (!axios.isAxiosError(error)) throw error;
 
