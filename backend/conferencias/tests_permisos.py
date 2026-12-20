@@ -59,10 +59,11 @@ class PermisosConfiguracionConferenciaTests(APITestCase):
         self.assertEqual(Plazo.objects.count(), 0)
 
     def test_admin_y_comite_pueden_crear_conferencia(self):
-        for i, usuario in enumerate((self.admin, self.comite)):
+        for i, (usuario, rol) in enumerate(((self.admin, 'ADMIN'), (self.comite, 'COMITE'))):
             self.client.force_authenticate(usuario)
             datos = dict(DATOS_CONFERENCIA, nombre=f'Congreso {i}')
-            self.assertEqual(self.client.post(self.lista, datos, format='json').status_code, 201)
+            r = self.client.post(self.lista, datos, format='json', HTTP_X_ROL_ACTIVO=rol)
+            self.assertEqual(r.status_code, 201)
 
     def test_admin_y_comite_pueden_actualizar_conferencia(self):
         for usuario in (self.admin, self.comite):

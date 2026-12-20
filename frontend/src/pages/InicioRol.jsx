@@ -195,6 +195,10 @@ export function InicioRol({ rol }) {
 
   const opcionesAdministracion = [
     {
+      texto: "Crear conferencia",
+      ruta: "/gestion/conferencias/nueva",
+    },
+    {
       texto: "Consultar artículos",
       ruta: "/gestion/articulos",
     },
