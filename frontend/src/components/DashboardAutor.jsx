@@ -11,6 +11,17 @@ const ESTADOS_GRAFICO = [
   ["CON AVAL PARA PUBLICACIÓN", "Aval para publicación", "#2F855A"],
 ];
 
+function datosDistribucionEstados(porEstado) {
+  return ESTADOS_GRAFICO
+    .map(([codigo, etiqueta, color]) => ({
+      codigo,
+      etiqueta,
+      color,
+      total: porEstado[codigo] ?? 0,
+    }))
+    .filter((estado) => estado.total > 0);
+}
+
 function calcularIndicadores(articulos) {
   const porEstado = {};
 
@@ -34,6 +45,7 @@ function calcularIndicadores(articulos) {
     total: articulos.length,
     enRevision,
     finalizados,
+    distribucionEstados: datosDistribucionEstados(porEstado),
     porcentajeFinalizados: articulos.length
       ? Math.round((finalizados * 100) / articulos.length)
       : 0,
