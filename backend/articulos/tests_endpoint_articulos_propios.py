@@ -142,7 +142,10 @@ class DashboardAutorEndpointTests(APITestCase):
     def test_autor_consulta_sus_indicadores(self):
         self.client.force_authenticate(self.autor)
 
-        respuesta = self.client.get(URL_DASHBOARD_AUTOR)
+        respuesta = self.client.get(
+            URL_DASHBOARD_AUTOR,
+            HTTP_X_ROL_ACTIVO='AUTOR',
+        )
 
         self.assertEqual(respuesta.status_code, 200)
         self.assertEqual(respuesta.data['total_articulos'], 2)
@@ -155,7 +158,10 @@ class DashboardAutorEndpointTests(APITestCase):
         autor_vacio = usuario_con_rol('dashboard_vacio@x.co', 'AUTOR')
         self.client.force_authenticate(autor_vacio)
 
-        respuesta = self.client.get(URL_DASHBOARD_AUTOR)
+        respuesta = self.client.get(
+            URL_DASHBOARD_AUTOR,
+            HTTP_X_ROL_ACTIVO='AUTOR',
+        )
 
         self.assertEqual(respuesta.status_code, 200)
         self.assertEqual(respuesta.data['total_articulos'], 0)
@@ -165,6 +171,38 @@ class DashboardAutorEndpointTests(APITestCase):
     def test_usuario_que_no_es_autor_no_consulta_el_dashboard(self):
         self.client.force_authenticate(self.comite)
 
+        respuesta = self.client.get(
+            URL_DASHBOARD_AUTOR,
+            HTTP_X_ROL_ACTIVO='AUTOR',
+        )
+
+        self.assertEqual(respuesta.status_code, 403)
+
+    def test_autor_sin_rol_activo_no_puede_consultar_dashboard(self):
+        self.client.force_authenticate(self.autor)
+
         respuesta = self.client.get(URL_DASHBOARD_AUTOR)
 
-        self.assertIn(respuesta.status_code, (401, 403))
+        self.assertEqual(respuesta.status_code, 403)
+
+    def test_autor_con_otro_rol_activo_no_puede_consultar_dashboard(self):
+        self.client.force_authenticate(self.autor)
+
+        respuesta = self.client.get(
+            URL_DASHBOARD_AUTOR,
+            HTTP_X_ROL_ACTIVO='COMITE',
+        )
+
+        self.assertEqual(respuesta.status_code, 403)
+
+    def test_cuenta_inactiva_no_puede_consultar_dashboard(self):
+        self.autor.is_active = False
+        self.autor.save(update_fields=['is_active'])
+        self.client.force_authenticate(self.autor)
+
+        respuesta = self.client.get(
+            URL_DASHBOARD_AUTOR,
+            HTTP_X_ROL_ACTIVO='AUTOR',
+        )
+
+        self.assertEqual(respuesta.status_code, 403)
