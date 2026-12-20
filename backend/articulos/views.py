@@ -33,6 +33,7 @@ from .validacion_pdf import validar_archivo_pdf
 from storage3.utils import StorageException
 from .plazo_version_corregida import validar_plazo_version_corregida
 from .version_corregida import validar_articulo_aceptado
+from .consultas_dashboard_autor import consultar_indicadores_autor
 
 MENSAJE_SIN_RESULTADOS = 'No se encontraron artículos que coincidan con la consulta.'
 
@@ -145,6 +146,15 @@ class ArticulosPropiosView(APIView):
             'mensaje': None if resultados else MENSAJE_SIN_RESULTADOS,
             'resultados': resultados,
         })
+
+class IndicadoresDashboardAutorView(APIView):
+    """GET /api/dashboard/autor/ - indicadores del autor autenticado."""
+
+    permission_classes = [PuedeConsultarArticulosPropios]
+
+    def get(self, request):
+        indicadores = consultar_indicadores_autor(request.user)
+        return Response(indicadores)
 
 
 class ArticuloDetalleView(APIView):
