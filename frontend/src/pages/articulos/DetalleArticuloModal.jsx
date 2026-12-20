@@ -9,9 +9,13 @@ import { consultarRevisionFinal } from "../../evaluaciones/solicitudes";
 import { obtenerEstadoEntregaFinal } from "../../articulos/entregaFinal";
 import {
   AGENDA_NO_PUBLICADA,
+  ARTICULO_NO_DISPONIBLE,
+  ESTADOS_NO_DISPONIBLE,
   ESTADOS_SIN_ACCESO,
   PROGRAMADA,
+  TEXTOS_NO_PROGRAMADO,
   consultarProgramacionArticulo,
+  estadoProgramacion,
   formatearFechaProgramacion,
   formatearHora,
 } from "../../articulos/programacion";
@@ -371,9 +375,38 @@ function EntregasFinalesAutor({ idArticulo, token }) {
   );
 }
 
+// SDGC-330 (HU-025): el artículo existe pero no tiene presentación para mostrar.
+// Distingue "agenda aún no publicada" (aviso) de "sin presentación programada" (neutro).
+function EstadoNoProgramado({ estado, mensaje }) {
+  const textos = TEXTOS_NO_PROGRAMADO[estado];
+  const agendaNoPublicada = estado === AGENDA_NO_PUBLICADA;
+
+  return (
+    <div
+      role="status"
+      data-testid="programacion-articulo-mensaje"
+      data-estado={estado}
+      className={`mt-5 rounded-lg border p-4 ${
+        agendaNoPublicada
+          ? "border-pending-line bg-pending text-pending-fg"
+          : "border-line bg-page text-muted"
+      }`}
+    >
+      <p
+        className={`text-sm font-bold ${agendaNoPublicada ? "" : "text-fg"}`}
+      >
+        {textos.titulo}
+      </p>
+      <p className="mt-1 text-sm">{mensaje || textos.descripcion}</p>
+      <p className="mt-2 text-xs">{textos.ayuda}</p>
+    </div>
+  );
+}
+
 // SDGC-326 (HU-025): muestra cuándo y dónde se presenta el artículo según la agenda publicada.
-// Los permisos los decide el backend: si responde 403 o 404 la sección no se muestra,
-// para no dar pistas de artículos a los que el usuario no tiene acceso.
+// Los permisos los decide el backend: si responde 403 la sección no se muestra, para no
+// dar pistas de artículos a los que el usuario no tiene acceso. Con 404 (artículo
+// deshabilitado) se informa que no hay programación.
 function ProgramacionArticulo({ idArticulo, token, rolActivo }) {
   const [consulta, establecerConsulta] = useState(null);
 
@@ -388,6 +421,7 @@ function ProgramacionArticulo({ idArticulo, token, rolActivo }) {
             datos,
             error: "",
             sinAcceso: false,
+            noDisponible: false,
           });
         }
       })
@@ -401,6 +435,7 @@ function ProgramacionArticulo({ idArticulo, token, rolActivo }) {
                 ? errorConsulta.message
                 : "No fue posible consultar la programación del artículo.",
             sinAcceso: ESTADOS_SIN_ACCESO.includes(errorConsulta?.estadoHttp),
+            noDisponible: ESTADOS_NO_DISPONIBLE.includes(errorConsulta?.estadoHttp),
           });
         }
       });
@@ -419,8 +454,8 @@ function ProgramacionArticulo({ idArticulo, token, rolActivo }) {
 
   const datos = consultaActual?.datos;
   const programacion = datos?.programacion;
-  const estaProgramado =
-    datos?.estado_programacion === PROGRAMADA && Boolean(programacion);
+  const estado = estadoProgramacion(datos);
+  const estaProgramado = estado === PROGRAMADA;
 
   return (
     <section
@@ -452,6 +487,8 @@ function ProgramacionArticulo({ idArticulo, token, rolActivo }) {
         >
           Consultando la programación del artículo…
         </p>
+      ) : consultaActual.noDisponible ? (
+        <EstadoNoProgramado estado={ARTICULO_NO_DISPONIBLE} />
       ) : consultaActual.error ? (
         <p
           role="alert"
@@ -515,15 +552,7 @@ function ProgramacionArticulo({ idArticulo, token, rolActivo }) {
           </div>
         </dl>
       ) : (
-        <p
-          data-testid="programacion-articulo-mensaje"
-          className="mt-5 rounded-lg border border-line bg-page p-4 text-sm text-muted"
-        >
-          {datos?.mensaje ||
-            (datos?.estado_programacion === AGENDA_NO_PUBLICADA
-              ? "La agenda de la conferencia aún no ha sido publicada."
-              : "Este artículo todavía no tiene una presentación programada.")}
-        </p>
+        <EstadoNoProgramado estado={estado} mensaje={datos?.mensaje} />
       )}
     </section>
   );
