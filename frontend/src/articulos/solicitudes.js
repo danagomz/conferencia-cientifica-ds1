@@ -90,9 +90,12 @@ export async function obtenerCriteriosFiltrado(token) {
   }
 }
 
-export async function listarArticulosPropios(token) {
+export async function listarArticulosPropios(token, rolActivo = "AUTOR") {
   if (!token) {
     throw new Error("Inicie sesión para consultar artículos");
+  }
+  if (rolActivo !== "AUTOR") {
+    throw new Error("Solo un autor activo puede consultar sus artículos");
   }
 
   let respuesta;
@@ -101,6 +104,7 @@ export async function listarArticulosPropios(token) {
     respuesta = await axios.get(URL_ARTICULOS_PROPIOS, {
       headers: {
         Authorization: `Bearer ${token}`,
+        "X-Rol-Activo": rolActivo,
       },
     });
   } catch (error) {
