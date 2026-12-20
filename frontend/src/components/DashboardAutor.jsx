@@ -13,14 +13,12 @@ const ESTADOS_GRAFICO = [
 ];
 
 function datosDistribucionEstados(porEstado) {
-  return ESTADOS_GRAFICO
-    .map(([codigo, etiqueta, color]) => ({
-      codigo,
-      etiqueta,
-      color,
-      total: porEstado[codigo] ?? 0,
-    }))
-    .filter((estado) => estado.total > 0);
+  return ESTADOS_GRAFICO.map(([codigo, etiqueta, color]) => ({
+    codigo,
+    etiqueta,
+    color,
+    total: porEstado[codigo] ?? 0,
+  })).filter((estado) => estado.total > 0);
 }
 
 function calcularIndicadores(articulos) {
@@ -139,7 +137,8 @@ export function DashboardAutor({ sesion }) {
           Todavía no tienes artículos registrados
         </p>
         <p className="mt-2 max-w-md text-xs leading-5 text-muted">
-          Cuando registres una propuesta, aquí aparecerán sus indicadores y el avance de revisión.
+          Cuando registres una propuesta, aquí aparecerán sus indicadores y el
+          avance de revisión.
         </p>
         <Link
           to="/autor/articulos/nuevo"
@@ -161,7 +160,9 @@ export function DashboardAutor({ sesion }) {
           <p className="mt-5 text-4xl font-bold text-brand">
             {indicadores.total}
           </p>
-          <p className="mt-2 text-xs text-muted">Propuestas asociadas a tu cuenta</p>
+          <p className="mt-2 text-xs text-muted">
+            Propuestas asociadas a tu cuenta
+          </p>
         </article>
 
         <article className="border border-line bg-panel p-5 shadow-sm">
@@ -171,7 +172,9 @@ export function DashboardAutor({ sesion }) {
           <p className="mt-5 text-4xl font-bold text-brand">
             {indicadores.enRevision}
           </p>
-          <p className="mt-2 text-xs text-muted">Artículos actualmente en revisión</p>
+          <p className="mt-2 text-xs text-muted">
+            Artículos actualmente en revisión
+          </p>
         </article>
 
         <article className="border border-line bg-panel p-5 shadow-sm">
@@ -195,9 +198,7 @@ export function DashboardAutor({ sesion }) {
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <article className="rounded-2xl border border-line bg-panel p-4 shadow-xs sm:p-5">
-          <h3 className="text-sm font-bold text-fg">
-            Distribución por estado
-          </h3>
+          <h3 className="text-sm font-bold text-fg">Distribución por estado</h3>
           <p className="mt-1 text-xs text-muted">
             Solo se muestran tus artículos asociados a la cuenta.
           </p>
@@ -243,9 +244,7 @@ export function DashboardAutor({ sesion }) {
         </article>
 
         <article className="rounded-2xl border border-line bg-panel p-4 shadow-xs sm:p-5">
-          <h3 className="text-sm font-bold text-fg">
-            Avance de revisión
-          </h3>
+          <h3 className="text-sm font-bold text-fg">Avance de revisión</h3>
           <p className="mt-1 text-xs text-muted">
             Distribución actual de las propuestas propias.
           </p>
@@ -253,7 +252,7 @@ export function DashboardAutor({ sesion }) {
             <Chart
               type="bar"
               width="100%"
-              height={260}
+              height={265}
               series={[
                 {
                   name: "Artículos",
@@ -265,36 +264,55 @@ export function DashboardAutor({ sesion }) {
                 },
               ]}
               options={{
-                chart: { toolbar: { show: false } },
-                colors: ["#02111B"],
+                chart: {
+                  toolbar: { show: false },
+                  fontFamily: "DM Sans, system-ui, sans-serif",
+                },
+                colors: ["#4A606A", "#B45309", "#02111B"],
                 plotOptions: {
                   bar: {
-                    borderRadius: 4,
+                    borderRadius: 6,
                     distributed: true,
                     horizontal: false,
                     columnWidth: "42%",
+                    dataLabels: {
+                      position: "top",
+                    },
                   },
                 },
-                dataLabels: { enabled: true },
+                dataLabels: {
+                  enabled: true,
+                  offsetY: -22,
+                  style: {
+                    colors: ["#02111B"],
+                    fontSize: "14px",
+                    fontWeight: 700,
+                  },
+                },
                 legend: { show: false },
                 xaxis: {
                   categories: ["Registrado", "En revisión", "Finalizado"],
+                  axisBorder: { show: true, color: "#CBD5E1" },
+                  axisTicks: { show: false },
                   labels: {
                     style: {
-                      fontFamily: "DM Sans, system-ui, sans-serif",
-                      colors: "#3F4045",
+                      colors: "#02111B",
+                      fontSize: "12px",
+                      fontWeight: 700,
                     },
                   },
                 },
                 yaxis: {
                   min: 0,
+                  max: (max) => (max > 0 ? max + 1 : 4),
                   forceNiceScale: true,
                   labels: {
+                    style: { colors: "#334155", fontWeight: 600 },
                     formatter: (valor) => String(Math.round(valor)),
                   },
                 },
                 grid: {
-                  borderColor: "#DCE3E5",
+                  borderColor: "#CBD5E1",
                   strokeDashArray: 3,
                 },
               }}
