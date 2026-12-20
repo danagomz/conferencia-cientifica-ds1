@@ -179,7 +179,10 @@ function ListadoArticulos({ modo = "todos" }) {
 
     const solicitud =
       modo === "propios"
-        ? listarArticulosPropios(sesion?.tokenAcceso)
+        ? listarArticulosPropios(
+            sesion?.tokenAcceso,
+            sesion?.rolActivo,
+          )
         : listarArticulos(sesion?.tokenAcceso, {
             idLinea: lineaSeleccionada,
             estado: estadoSeleccionado,
@@ -215,6 +218,7 @@ function ListadoArticulos({ modo = "todos" }) {
     estadoSeleccionado,
     sinEvaluadores,
     modo,
+    sesion?.rolActivo,
   ]);
 
   useEffect(() => {

@@ -6,6 +6,7 @@ import { Marca } from "../components/Marca";
 import { obtenerConferenciasConfigurables } from "../autenticacion/solicitudes";
 import { consultarIndicadoresConferencia } from "../dashboard/solicitudesIndicadores";
 import Chart from "react-apexcharts";
+import { DashboardAutor } from "../components/DashboardAutor";
 
 // Pantalla de inicio de cada rol.
 export function InicioRol({ rol }) {
@@ -231,12 +232,6 @@ export function InicioRol({ rol }) {
       : rol === "COMITE"
         ? opcionesComite
         : opcionesAdministracion;
-
-  const tarjetasDashboardAutor = [
-    "Mis artículos",
-    "Artículos en revisión",
-    "Próximas fechas",
-  ];
 
   const datosDisponibles = Boolean(datosIndicadoresDashboard);
   const datosUsuarios = datosIndicadoresDashboard?.usuarios;
@@ -987,20 +982,8 @@ export function InicioRol({ rol }) {
               )}
 
             {rol === "AUTOR" ? (
-              <div className="mt-5 grid grid-cols-1 gap-3 sm:mt-6 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
-                {tarjetasDashboardAutor.map((titulo) => (
-                  <article
-                    key={titulo}
-                    aria-label={titulo}
-                    className="flex min-h-32 flex-col justify-between rounded-2xl border border-line bg-panel p-4 shadow-xs sm:min-h-36 sm:p-5"
-                  >
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-muted">
-                      {titulo}
-                    </p>
-                    <div className="my-4 h-8 w-16 animate-pulse rounded-md bg-soft" />
-                    <p className="text-xs text-muted">Indicador pendiente</p>
-                  </article>
-                ))}
+              <div className="mt-5 sm:mt-6">
+                <DashboardAutor sesion={sesion} />
               </div>
             ) : (
               <>
