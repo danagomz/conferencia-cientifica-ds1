@@ -29,6 +29,7 @@ import { ConsultaAvalesComite } from "./pages/comite/ConsultaAvalesComite";
 import { RetroalimentacionArticulo } from "./pages/articulos/RetroalimentacionArticulo";
 import { RevisionFinalArticulo } from "./pages/comite/RevisionFinalArticulo";
 import { EditarAgenda } from "./pages/comite/EditarAgenda";
+import { CrearConferencia } from "./pages/CrearConferencia";
 
 const EditarUsuario = lazy(() =>
   import("./pages/EditarUsuario").then(({ EditarUsuario: pagina }) => ({
@@ -179,6 +180,15 @@ function PaginaCrearUsuario() {
   return <CrearUsuario />;
 }
 
+function PaginaCrearConferencia() {
+  const { sesion } = useAutenticacion();
+  if (!sesion.rolActivo) return <Navigate to={RUTA_ELEGIR_ROL} replace />;
+  if (!["ADMIN", "COMITE"].includes(sesion.rolActivo)) {
+    return <Navigate to={rutaInicial(sesion)} replace />;
+  }
+  return <CrearConferencia />;
+}
+
 // Cualquier usuario autenticado puede editar sus propios datos.
 function PaginaEditarPerfil() {
   return <EditarUsuario />;
@@ -254,6 +264,10 @@ function Aplicacion() {
             <Route
               path="/gestion/usuarios/nuevo"
               element={<PaginaCrearUsuario />}
+            />
+            <Route
+              path="/gestion/conferencias/nueva"
+              element={<PaginaCrearConferencia />}
             />
             <Route
               path="/autor/articulos/:id/retroalimentacion"

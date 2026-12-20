@@ -193,6 +193,62 @@ export async function obtenerConferenciasConfigurables(token) {
   }
 }
 
+export async function obtenerConferenciasParaConfiguracion(token) {
+  try {
+    const respuesta = await axios.get(
+      RUTA_CONFERENCIAS,
+      opcionesAutenticadas(token),
+    );
+    const conferencias = Array.isArray(respuesta.data)
+      ? respuesta.data
+      : (respuesta.data.results ?? []);
+    return conferencias.filter((conferencia) =>
+      ["BORRADOR", "ACTIVA"].includes(conferencia.estado),
+    );
+  } catch (error) {
+    crearErrorConferencia(
+      error,
+      "No se pudieron cargar las conferencias disponibles para configuración.",
+    );
+  }
+}
+
+export async function registrarConferencia(datos, token, rolActivo) {
+  if (!token) {
+    throw new Error("Inicia sesión para registrar una conferencia.");
+  }
+  if (!["ADMIN", "COMITE"].includes(rolActivo)) {
+    throw new Error(
+      "Solo Administración o el Comité científico pueden registrar conferencias.",
+    );
+  }
+
+  try {
+    const respuesta = await axios.post(RUTA_CONFERENCIAS, datos, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "X-Rol-Activo": rolActivo,
+      },
+    });
+    if (
+      !respuesta.data ||
+      !respuesta.data.id_conferencia ||
+      typeof respuesta.data.nombre !== "string" ||
+      typeof respuesta.data.edicion !== "string"
+    ) {
+      throw new Error(
+        "El servidor devolvió una confirmación inesperada. Verifica la lista de conferencias antes de volver a intentarlo.",
+      );
+    }
+    return respuesta.data;
+  } catch (error) {
+    crearErrorConferencia(
+      error,
+      "No se pudo registrar la conferencia. Revisa los datos e inténtalo de nuevo.",
+    );
+  }
+}
+
 export async function obtenerConfiguracionConferencia(idConferencia, token) {
   const base = `${RUTA_CONFERENCIAS}${idConferencia}/`;
   try {
