@@ -349,6 +349,7 @@ export function InicioRol({ rol }) {
     "REGISTRADO",
     "ACEPTADO",
     "RECHAZADO",
+    "EN EVALUACIÓN",
     "CON AVAL PARA PRESENTACIÓN",
     "CON AVAL PARA PUBLICACIÓN",
   ];
@@ -369,6 +370,8 @@ export function InicioRol({ rol }) {
     REGISTRADO: "Registrado",
     ACEPTADO: "Aceptado",
     RECHAZADO: "Rechazado",
+    "EN EVALUACIÓN": "En evaluación",
+
     "CON AVAL PARA PRESENTACIÓN": "Con aval presentación",
     "CON AVAL PARA PUBLICACIÓN": "Con aval publicación",
   };
