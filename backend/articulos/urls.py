@@ -8,6 +8,7 @@ from .views import (
     ArticuloVersionCrearView,
     ArticulosPropiosView,
     AsignarEvaluadoresView,
+    IndicadoresDashboardAutorView,
 )
 from .programacion_articulo import ProgramacionArticuloView
 from .servicio_indicadores import IndicadoresArticulosDashboardView
@@ -37,6 +38,11 @@ urlpatterns = [
         'articulos/<int:pk>/versiones/',
         ArticuloVersionCrearView.as_view(),
         name='articulo-version-crear',
+    ),
+    path(
+        'dashboard/autor/',
+        IndicadoresDashboardAutorView.as_view(),
+        name='dashboard-indicadores-autor',
     ),
     path(
         'articulos/<int:pk>/evaluadores/candidatos/',
