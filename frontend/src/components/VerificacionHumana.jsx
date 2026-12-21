@@ -1,18 +1,40 @@
-import { forwardRef, useImperativeHandle, useState } from 'react'
+import { forwardRef, useImperativeHandle, useRef, useState } from 'react'
+import { Turnstile } from '@marsidev/react-turnstile'
 
-// Simulación visual: reemplazar por un CAPTCHA real antes de producción.
+const CLAVE_SITIO = import.meta.env.VITE_TURNSTILE_SITE_KEY
+
+// Con VITE_TURNSTILE_SITE_KEY definida se muestra el widget real de Cloudflare
+// Turnstile. Sin ella (desarrollo local) se usa la casilla simulada, que el
+// backend solo acepta con DEBUG activo y sin TURNSTILE_SECRET_KEY.
 export const VerificacionHumana = forwardRef(function VerificacionHumana(
   { alCambiar, deshabilitada = false },
   referencia,
 ) {
   const [verificado, establecerVerificado] = useState(false)
+  const referenciaTurnstile = useRef(null)
 
   function reiniciar() {
     establecerVerificado(false)
     alCambiar(null)
+    referenciaTurnstile.current?.reset()
   }
 
   useImperativeHandle(referencia, () => ({ reiniciar }))
+
+  if (CLAVE_SITIO) {
+    return (
+      <div className="flex justify-center">
+        <Turnstile
+          ref={referenciaTurnstile}
+          siteKey={CLAVE_SITIO}
+          options={{ language: 'es', theme: 'light' }}
+          onSuccess={(token) => alCambiar(token)}
+          onExpire={() => alCambiar(null)}
+          onError={() => alCambiar(null)}
+        />
+      </div>
+    )
+  }
 
   function verificar() {
     establecerVerificado(true)
