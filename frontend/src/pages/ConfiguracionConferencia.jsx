@@ -5,7 +5,7 @@ import {
   consultarFormatoTransferencia,
   guardarLineaTematica,
   guardarPlazoConferencia,
-  obtenerConferenciasConfigurables,
+  obtenerConferenciasParaConfiguracion,
   obtenerConfiguracionConferencia,
   subirFormatoTransferencia,
 } from "../autenticacion/solicitudes";
@@ -253,7 +253,7 @@ export function ConfiguracionConferencia() {
 
   useEffect(() => {
     let vigente = true;
-    obtenerConferenciasConfigurables(sesion.tokenAcceso)
+    obtenerConferenciasParaConfiguracion(sesion.tokenAcceso)
       .then((datos) => {
         if (!vigente) return;
         establecerConferencias(datos);

@@ -23,6 +23,7 @@ class RegistroConferenciaTests(APITestCase):
         self.comite = usuario_con_rol('comite@x.co', 'COMITE')
         self.autor = usuario_con_rol('autor@x.co', 'AUTOR')
         self.client.force_authenticate(self.admin)
+        self.client.defaults['HTTP_X_ROL_ACTIVO'] = 'ADMIN'
 
     def crear(self, **cambios):
         return self.client.post(URL, datos(**cambios), format='json')
@@ -42,6 +43,7 @@ class RegistroConferenciaTests(APITestCase):
 
     def test_comite_registra_la_conferencia(self):
         self.client.force_authenticate(self.comite)
+        self.client.defaults['HTTP_X_ROL_ACTIVO'] = 'COMITE'
         self.assertEqual(self.crear().status_code, 201)
 
     def test_nace_en_borrador_y_con_agenda_sin_publicar(self):
@@ -141,6 +143,7 @@ class RegistroConferenciaTests(APITestCase):
 
     def test_autor_no_puede_registrar(self):
         self.client.force_authenticate(self.autor)
+        self.client.defaults['HTTP_X_ROL_ACTIVO'] = 'AUTOR'
         self.assertEqual(self.crear().status_code, 403)
         self.assertEqual(Conferencia.objects.count(), 0)
 
