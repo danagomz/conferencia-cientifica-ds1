@@ -14,14 +14,12 @@ const ESTADOS_GRAFICO = [
 ];
 
 function datosDistribucionEstados(porEstado) {
-  return ESTADOS_GRAFICO
-      .map(([codigo, etiqueta, color]) => ({
+  return ESTADOS_GRAFICO.map(([codigo, etiqueta, color]) => ({
         codigo,
         etiqueta,
         color,
         total: porEstado[codigo] ?? 0,
-      }))
-      .filter((estado) => estado.total > 0);
+  })).filter((estado) => estado.total > 0);
 }
 
 function calcularIndicadores(datos) {
@@ -64,9 +62,6 @@ export function DashboardAutor({ sesion }) {
     if (sesion?.rolActivo !== "AUTOR") return undefined;
 
     let activo = true;
-
-    establecerCargando(true);
-    establecerError("");
 
     consultarIndicadoresAutor(sesion.tokenAcceso, sesion.rolActivo)
         .then((datos) => {
@@ -210,9 +205,7 @@ export function DashboardAutor({ sesion }) {
 
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <article className="rounded-2xl border border-line bg-panel p-4 shadow-xs sm:p-5">
-            <h3 className="text-sm font-bold text-fg">
-              Distribución por estado
-            </h3>
+          <h3 className="text-sm font-bold text-fg">Distribución por estado</h3>
             <p className="mt-1 text-xs text-muted">
               Solo se muestran tus artículos asociados a la cuenta.
             </p>
@@ -258,9 +251,7 @@ export function DashboardAutor({ sesion }) {
           </article>
 
           <article className="rounded-2xl border border-line bg-panel p-4 shadow-xs sm:p-5">
-            <h3 className="text-sm font-bold text-fg">
-              Avance de revisión
-            </h3>
+          <h3 className="text-sm font-bold text-fg">Avance de revisión</h3>
             <p className="mt-1 text-xs text-muted">
               Estado de las asignaciones y evaluaciones de tus artículos.
             </p>
@@ -268,7 +259,7 @@ export function DashboardAutor({ sesion }) {
               <Chart
                   type="bar"
                   width="100%"
-                  height={260}
+              height={265}
                   series={[
                     {
                       name: "Evaluaciones",
@@ -280,17 +271,31 @@ export function DashboardAutor({ sesion }) {
                     },
                   ]}
                   options={{
-                    chart: { toolbar: { show: false } },
-                    colors: ["#02111B"],
+                chart: {
+                  toolbar: { show: false },
+                  fontFamily: "DM Sans, system-ui, sans-serif",
+                },
+                colors: ["#4A606A", "#B45309", "#02111B"],
                     plotOptions: {
                       bar: {
-                        borderRadius: 4,
+                    borderRadius: 6,
                         distributed: true,
                         horizontal: false,
                         columnWidth: "42%",
+                    dataLabels: {
+                      position: "top",
+                    },
+                  },
+                },
+                dataLabels: {
+                  enabled: true,
+                  offsetY: -22,
+                  style: {
+                    colors: ["#02111B"],
+                    fontSize: "14px",
+                    fontWeight: 700,
                       },
                     },
-                    dataLabels: { enabled: true },
                     legend: { show: false },
                     xaxis: {
                       categories: [
@@ -298,22 +303,27 @@ export function DashboardAutor({ sesion }) {
                         "Asignaciones aceptadas",
                         "Evaluaciones registradas",
                       ],
+                      axisBorder: { show: true, color: "#CBD5E1" },
+                      axisTicks: { show: false },
                       labels: {
                         style: {
-                          fontFamily: "DM Sans, system-ui, sans-serif",
-                          colors: "#3F4045",
+                      colors: "#02111B",
+                      fontSize: "12px",
+                      fontWeight: 700,
                         },
                       },
                     },
                     yaxis: {
                       min: 0,
+                  max: (max) => (max > 0 ? max + 1 : 4),
                       forceNiceScale: true,
                       labels: {
+                    style: { colors: "#334155", fontWeight: 600 },
                         formatter: (valor) => String(Math.round(valor)),
                       },
                     },
                     grid: {
-                      borderColor: "#DCE3E5",
+                  borderColor: "#CBD5E1",
                       strokeDashArray: 3,
                     },
                   }}
