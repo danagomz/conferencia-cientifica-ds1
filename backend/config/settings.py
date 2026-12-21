@@ -11,6 +11,9 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 from pathlib import Path
+
+from corsheaders.defaults import default_headers
+from datetime import timedelta
 from decouple import config, Csv
 import dj_database_url
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -36,11 +39,16 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
 
+    'rest_framework',
+    'corsheaders',
     'usuarios',
+    'conferencias',
+    'articulos.apps.ArticulosConfig',
 ]
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -72,11 +80,12 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
+DATABASE_URL = config('DATABASE_URL', default='sqlite:///db.sqlite3')
 DATABASES = {
     'default': dj_database_url.parse(
-        config('DATABASE_URL'),
+        DATABASE_URL,
         conn_max_age=600,
-        ssl_require=True,
+        ssl_require=DATABASE_URL.startswith('postgres'),
     )
 }
 
@@ -103,7 +112,7 @@ AUTH_PASSWORD_VALIDATORS = [
 # Internationalization
 # https://docs.djangoproject.com/en/6.1/topics/i18n/
 
-LANGUAGE_CODE = 'en-us'
+LANGUAGE_CODE = 'es-co'
 
 TIME_ZONE = 'UTC'
 
@@ -121,8 +130,64 @@ STATIC_URL = 'static/'
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+EMAIL_BACKEND = config(
+    'EMAIL_BACKEND',
+    default='django.core.mail.backends.console.EmailBackend',
+)
+EMAIL_HOST = config('EMAIL_HOST', default='')
+EMAIL_PORT = config('EMAIL_PORT', default=587, cast=int)
+EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
+EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
+EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=True, cast=bool)
+DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default=EMAIL_HOST_USER or 'noreply@localhost')
+# Segundos máximos de espera al enviar un correo. Sin este límite, si el servidor
+# no puede conectarse (por ejemplo, Render bloquea los puertos SMTP en el plan
+# gratuito) la solicitud del PIN se queda esperando hasta que el servidor la corta.
+EMAIL_TIMEOUT = config('EMAIL_TIMEOUT', default=10, cast=int)
+# SDGC-108: clave de la API de Brevo, usada por usuarios.correo_brevo.BrevoEmailBackend
+BREVO_API_KEY = config('BREVO_API_KEY', default='')
+
+
+# API REST y sesión con tokens (JWT)
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': (
+        'rest_framework_simplejwt.authentication.JWTAuthentication',
+    ),
+    'DEFAULT_THROTTLE_RATES': {
+        'password_recovery_request': '3/hour',
+        'password_recovery_reset': '10/minute',
     },
 }
+
+SIMPLE_JWT = {
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=30),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=1),
+}
+
+# CAPTCHA del inicio de sesión (Cloudflare Turnstile)
+TURNSTILE_SECRET_KEY = config('TURNSTILE_SECRET_KEY', default='')
+
+# Supabase Storage (almacenamiento de archivos PDF)
+SUPABASE_URL = config('SUPABASE_URL', default='')
+SUPABASE_SECRET_KEY = config('SUPABASE_SECRET_KEY', default='')
+SUPABASE_BUCKET = config('SUPABASE_BUCKET', default='articulos-pdf')
+
+# SDGC-279 (HU-033): clave con la que un programador externo (cron) ejecuta los recordatorios a
+# evaluadores por /api/recordatorios/ejecutar/. Si está vacía, el endpoint queda deshabilitado.
+RECORDATORIOS_TOKEN = config('RECORDATORIOS_TOKEN', default='')
+
+# SDGC-383 (HU-033): política de envío de los recordatorios a evaluadores.
+# Se recuerda cuando faltan RECORDATORIO_ANTICIPACION_DIAS días o menos para el cierre de la
+# evaluación, no se repite antes de RECORDATORIO_INTERVALO_HORAS horas y se envían como máximo
+# RECORDATORIO_MAXIMO_POR_EVALUACION recordatorios por fecha límite. Con los valores por defecto
+# cada evaluación pendiente recibe como máximo dos recordatorios (48 h y 24 h antes).
+# Detalle en docs/politica-recordatorios-evaluadores.md.
+RECORDATORIO_ANTICIPACION_DIAS = config('RECORDATORIO_ANTICIPACION_DIAS', default=2, cast=int)
+RECORDATORIO_INTERVALO_HORAS = config('RECORDATORIO_INTERVALO_HORAS', default=24, cast=int)
+RECORDATORIO_MAXIMO_POR_EVALUACION = config('RECORDATORIO_MAXIMO_POR_EVALUACION', default=2, cast=int)
+
+# CORS: orígenes (frontend) autorizados a llamar a la API desde el navegador.
+# Lista separada por comas, p. ej. CORS_ALLOWED_ORIGINS=https://mi-app.vercel.app
+# En desarrollo local no hace falta: Vite reenvía /api a Django.
+CORS_ALLOW_HEADERS = (*default_headers, 'x-rol-activo')
+CORS_ALLOWED_ORIGINS = config('CORS_ALLOWED_ORIGINS', default='', cast=Csv())
