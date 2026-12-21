@@ -3,24 +3,15 @@ import { Link } from "react-router-dom";
 import { useAutenticacion } from "../autenticacion/useAutenticacion";
 import { Marca } from "../components/Marca";
 import {
+  consultarConfiguracionAgenda,
   generarPropuestaAgenda,
   obtenerConferenciasConfigurables,
   consultarAgenda,
+  guardarConfiguracionAgenda,
   publicarAgenda,
+  regenerarSesionesAgenda,
 } from "../autenticacion/solicitudes";
 import { VistaAgendaPropuesta } from "../components/VistaAgendaPropuesta";
-
-const FECHAS_INICIALES = [
-  { id: 1, fecha: "2027-05-10" },
-  { id: 2, fecha: "2027-05-11" },
-];
-
-const SALAS_INICIALES = [
-  { id: 3, nombre: "Auditorio principal" },
-  { id: 4, nombre: "Sala de conferencias 2" },
-];
-
-const DESCANSOS_INICIALES = [{ id: 5, hora: "10:30", duracion: "20" }];
 
 const CAMPO =
   "input input-bordered mt-2 min-h-11 w-full rounded-md border border-[#A8B4BA] bg-panel px-3 text-fg outline-none transition-colors hover:border-[#788C96] focus:border-highlight focus:ring-2 focus:ring-highlight/20";
@@ -36,7 +27,19 @@ function actualizarElemento(setter, id, campo, valor) {
   );
 }
 
-function CampoTexto({ id, etiqueta, valor, tipo = "text", alCambiar, ayuda }) {
+function CampoTexto({
+  id,
+  etiqueta,
+  valor,
+  tipo = "text",
+  alCambiar,
+  ayuda,
+  disabled = false,
+  requerido = false,
+  minimo,
+  maximo,
+  maximoCaracteres,
+}) {
   return (
     <div>
       <label htmlFor={id} className={ETIQUETA}>
@@ -47,6 +50,11 @@ function CampoTexto({ id, etiqueta, valor, tipo = "text", alCambiar, ayuda }) {
         type={tipo}
         value={valor}
         onChange={alCambiar}
+        disabled={disabled}
+        required={requerido}
+        min={minimo}
+        max={maximo}
+        maxLength={maximoCaracteres}
         className={CAMPO}
       />
       {ayuda && <p className="mt-1 text-xs text-muted">{ayuda}</p>}
@@ -171,22 +179,40 @@ export function AgendaEvento() {
   const [errorGeneracion, setErrorGeneracion] = useState("");
   const [errorPublicacion, setErrorPublicacion] = useState("");
   const [mensajePublicacion, setMensajePublicacion] = useState("");
+  const [errorConfiguracion, setErrorConfiguracion] = useState("");
+  const [mensajeConfiguracion, setMensajeConfiguracion] = useState("");
+  const [errorRegeneracion, setErrorRegeneracion] = useState("");
+  const [mensajeRegeneracion, setMensajeRegeneracion] = useState("");
   const [propuesta, setPropuesta] = useState(null);
-  const siguienteId = useRef(6);
+  const siguienteId = useRef(1);
+  const formularioRef = useRef(null);
 
-  const [dias, setDias] = useState(FECHAS_INICIALES);
-  const [salas, setSalas] = useState(SALAS_INICIALES);
-  const [descansos, setDescansos] = useState(DESCANSOS_INICIALES);
-  const [horaInicio, setHoraInicio] = useState("08:30");
-  const [horaFin, setHoraFin] = useState("17:30");
+  const [dias, setDias] = useState([]);
+  const [salas, setSalas] = useState([]);
+  const [descansos, setDescansos] = useState([]);
+  const [horaInicio, setHoraInicio] = useState("");
+  const [horaFin, setHoraFin] = useState("");
+  const [duracionPresentacion, setDuracionPresentacion] = useState("30");
   const [apoyoInteligente, setApoyoInteligente] = useState(false);
-  const [guardadoLocal, setGuardadoLocal] = useState(false);
+  const [configuracionModificada, setConfiguracionModificada] = useState(false);
+  const [resultadoConfiguracion, setResultadoConfiguracion] = useState(null);
+  const [intentoConfiguracion, setIntentoConfiguracion] = useState(0);
+  const [guardandoConfiguracion, setGuardandoConfiguracion] = useState(false);
+  const [regenerandoSesiones, setRegenerandoSesiones] = useState(false);
   const [generando, setGenerando] = useState(false);
   const [publicando, setPublicando] = useState(false);
 
   const [versionAgenda, setVersionAgenda] = useState(0);
   const [resultadoAgenda, setResultadoAgenda] = useState(null);
   const claveAgenda = idConferencia ? `${idConferencia}:${versionAgenda}` : "";
+  const resultadoConfiguracionActual =
+    resultadoConfiguracion?.clave === idConferencia
+      ? resultadoConfiguracion
+      : null;
+  const configuracionActual = resultadoConfiguracionActual?.datos ?? null;
+  const errorCargaConfiguracion = resultadoConfiguracionActual?.error ?? "";
+  const cargandoConfiguracion =
+    Boolean(idConferencia) && !resultadoConfiguracionActual;
 
   useEffect(() => {
     if (!claveAgenda) return;
@@ -214,7 +240,20 @@ export function AgendaEvento() {
   const agendaActual =
     resultadoAgenda?.clave === claveAgenda ? resultadoAgenda : null;
   const cargandoAgenda = Boolean(claveAgenda) && !agendaActual;
-  const agendaPublicada = agendaActual?.datos?.agenda_publicada ?? false;
+  const agendaPublicada = Boolean(
+    agendaActual?.datos?.agenda_publicada ||
+      configuracionActual?.agenda_publicada,
+  );
+  const conferenciaSeleccionada = conferencias.find(
+    (conferencia) =>
+      String(conferencia.id_conferencia) === String(idConferencia),
+  );
+  const formularioBloqueado =
+    cargandoConfiguracion ||
+    guardandoConfiguracion ||
+    !idConferencia ||
+    agendaPublicada ||
+    Boolean(errorCargaConfiguracion);
 
   useEffect(() => {
     let vigente = true;
@@ -238,28 +277,207 @@ export function AgendaEvento() {
     };
   }, [sesion.tokenAcceso]);
 
+  useEffect(() => {
+    if (!idConferencia) return undefined;
+    let vigente = true;
+
+    consultarConfiguracionAgenda(idConferencia, sesion.tokenAcceso)
+      .then((datos) => {
+        if (!vigente) return;
+        setResultadoConfiguracion({
+          clave: idConferencia,
+          datos,
+          error: "",
+        });
+        setHoraInicio(datos.hora_inicio_jornada ?? "");
+        setHoraFin(datos.hora_fin_jornada ?? "");
+        setDuracionPresentacion(
+          String(datos.duracion_presentacion_minutos ?? 30),
+        );
+        setDias(
+          datos.dias.map((dia, indice) => ({
+            id: -(indice + 1),
+            fecha: dia.fecha,
+          })),
+        );
+        setSalas(
+          datos.salas.map((sala, indice) => ({
+            id: -(indice + 1),
+            nombre: sala.nombre,
+          })),
+        );
+        setDescansos(
+          datos.descansos.map((descanso, indice) => ({
+            id: -(indice + 1),
+            hora: descanso.hora_inicio,
+            duracion: String(descanso.duracion_minutos),
+          })),
+        );
+        setConfiguracionModificada(false);
+        setErrorConfiguracion("");
+        setMensajeConfiguracion("");
+      })
+      .catch((error) => {
+        if (!vigente) return;
+        setResultadoConfiguracion({
+          clave: idConferencia,
+          datos: null,
+          error: error.message,
+        });
+      });
+
+    return () => {
+      vigente = false;
+    };
+  }, [idConferencia, intentoConfiguracion, sesion.tokenAcceso]);
+
   function nuevoId() {
     const id = siguienteId.current;
     siguienteId.current += 1;
     return id;
   }
 
-  function guardarBorrador(evento) {
+  function marcarConfiguracionModificada() {
+    setConfiguracionModificada(true);
+    setMensajeConfiguracion("");
+    setErrorConfiguracion("");
+    setMensajeRegeneracion("");
+    setErrorRegeneracion("");
+  }
+
+  function actualizarFormularioDesdeRespuesta(datos) {
+    setResultadoConfiguracion({
+      clave: idConferencia,
+      datos,
+      error: "",
+    });
+    setHoraInicio(datos.hora_inicio_jornada ?? "");
+    setHoraFin(datos.hora_fin_jornada ?? "");
+    setDuracionPresentacion(
+      String(datos.duracion_presentacion_minutos ?? 30),
+    );
+    setDias(
+      datos.dias.map((dia, indice) => ({
+        id: -(indice + 1),
+        fecha: dia.fecha,
+      })),
+    );
+    setSalas(
+      datos.salas.map((sala, indice) => ({
+        id: -(indice + 1),
+        nombre: sala.nombre,
+      })),
+    );
+    setDescansos(
+      datos.descansos.map((descanso, indice) => ({
+        id: -(indice + 1),
+        hora: descanso.hora_inicio,
+        duracion: String(descanso.duracion_minutos),
+      })),
+    );
+    setConfiguracionModificada(false);
+  }
+
+  async function guardarConfiguracion() {
+    if (
+      !idConferencia ||
+      guardandoConfiguracion ||
+      cargandoConfiguracion ||
+      agendaPublicada
+    ) {
+      return false;
+    }
+
+    if (!formularioRef.current?.reportValidity()) return false;
+    if (dias.length === 0 || salas.length === 0) {
+      setErrorConfiguracion("Agrega al menos un día y una sala.");
+      return false;
+    }
+
+    const carga = {
+      hora_inicio_jornada: horaInicio,
+      hora_fin_jornada: horaFin,
+      duracion_presentacion_minutos: Number(duracionPresentacion),
+      dias: dias.map(({ fecha }) => ({ fecha })),
+      salas: salas.map(({ nombre }) => ({ nombre })),
+      descansos: descansos.map(({ hora, duracion }) => ({
+        hora,
+        duracion: Number(duracion),
+      })),
+    };
+
+    setGuardandoConfiguracion(true);
+    setErrorConfiguracion("");
+    setMensajeConfiguracion("");
+
+    try {
+      let resultado;
+      try {
+        resultado = await guardarConfiguracionAgenda(
+          idConferencia,
+          carga,
+          sesion.tokenAcceso,
+        );
+      } catch (error) {
+        const presentacionesExistentes =
+          error.estadoHttp === 409 &&
+          Number(error.erroresCampos?.presentaciones_existentes) > 0;
+        if (!presentacionesExistentes) throw error;
+
+        const confirmar = window.confirm(
+          `${error.message}\n\n¿Deseas reemplazar la propuesta existente y guardar esta configuración?`,
+        );
+        if (!confirmar) return false;
+
+        resultado = await guardarConfiguracionAgenda(
+          idConferencia,
+          { ...carga, reemplazar_propuesta: true },
+          sesion.tokenAcceso,
+        );
+      }
+
+      actualizarFormularioDesdeRespuesta(resultado);
+      setPropuesta(null);
+      setErrorConfiguracion("");
+      setMensajeConfiguracion(
+        `${resultado.mensaje || "Configuración guardada correctamente."} Se crearon ${resultado.sesiones_creadas ?? 0} sesiones.`,
+      );
+      setVersionAgenda((version) => version + 1);
+      return true;
+    } catch (error) {
+      setErrorConfiguracion(error.message);
+      return false;
+    } finally {
+      setGuardandoConfiguracion(false);
+    }
+  }
+
+  async function guardarConfiguracionDesdeFormulario(evento) {
     evento.preventDefault();
-    setGuardadoLocal(true);
+    await guardarConfiguracion();
   }
 
   async function generarPropuesta() {
-    if (generando || !idConferencia) return;
+    if (
+      generando ||
+      guardandoConfiguracion ||
+      regenerandoSesiones ||
+      !idConferencia ||
+      agendaPublicada
+    ) {
+      return;
+    }
 
     setGenerando(true);
     setErrorGeneracion("");
     setErrorPublicacion("");
     setMensajePublicacion("");
     setPropuesta(null);
-    setGuardadoLocal(false);
 
     try {
+      const configuracionGuardada = await guardarConfiguracion();
+      if (!configuracionGuardada) return;
+
       const resultado = await generarPropuestaAgenda(
         idConferencia,
         sesion.tokenAcceso,
@@ -280,6 +498,60 @@ export function AgendaEvento() {
       setErrorGeneracion(error.message);
     } finally {
       setGenerando(false);
+    }
+  }
+
+  async function regenerarSesiones() {
+    if (
+      regenerandoSesiones ||
+      generando ||
+      guardandoConfiguracion ||
+      !configuracionActual?.configurada ||
+      agendaPublicada
+    ) {
+      return;
+    }
+
+    setRegenerandoSesiones(true);
+    setErrorRegeneracion("");
+    setMensajeRegeneracion("");
+
+    try {
+      let resultado;
+      try {
+        resultado = await regenerarSesionesAgenda(
+          idConferencia,
+          false,
+          sesion.tokenAcceso,
+        );
+      } catch (error) {
+        const presentacionesExistentes =
+          error.estadoHttp === 409 &&
+          Number(error.erroresCampos?.presentaciones_existentes) > 0;
+        if (!presentacionesExistentes) throw error;
+
+        const confirmar = window.confirm(
+          `${error.message}\n\n¿Deseas reemplazar la propuesta existente y regenerar las sesiones?`,
+        );
+        if (!confirmar) return;
+
+        resultado = await regenerarSesionesAgenda(
+          idConferencia,
+          true,
+          sesion.tokenAcceso,
+        );
+      }
+
+      actualizarFormularioDesdeRespuesta(resultado);
+      setPropuesta(null);
+      setVersionAgenda((version) => version + 1);
+      setMensajeRegeneracion(
+        `${resultado.mensaje || "Sesiones actualizadas correctamente."} Se crearon ${resultado.sesiones_creadas ?? 0} sesiones.`,
+      );
+    } catch (error) {
+      setErrorRegeneracion(error.message);
+    } finally {
+      setRegenerandoSesiones(false);
     }
   }
 
@@ -352,18 +624,22 @@ export function AgendaEvento() {
           Configuración y generación de agenda
         </h1>
         <p className="mt-3 max-w-3xl leading-relaxed text-muted">
-          Selecciona una conferencia y pulsa “Generar propuesta de agenda”. Se
-          usarán los horarios y artículos que ya están configurados para esa
-          conferencia. Después podrás revisar la propuesta; no se publicará
-          automáticamente.
+          Configura y guarda los días, horarios, salas y descansos. Al generar
+          la propuesta, el sistema utilizará esta configuración y los artículos
+          habilitados con aval; la agenda no se publica automáticamente.
         </p>
         <div
           role="status"
           className="mt-6 rounded-xl border border-pending-line bg-pending px-4 py-3 text-sm text-pending-fg"
         >
-          Si ya hay una propuesta sin publicar, al generar otra se reemplazará.
+          Si ya existe una propuesta, te pediremos confirmación antes de
+          reemplazarla. Una agenda publicada no se puede modificar.
         </div>
-        <form onSubmit={guardarBorrador} className="mt-8">
+        <form
+          ref={formularioRef}
+          onSubmit={guardarConfiguracionDesdeFormulario}
+          className="mt-8"
+        >
           <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.65fr)]">
             <section className="rounded-2xl border border-line bg-panel p-5 shadow-sm sm:p-7">
               <div>
@@ -389,8 +665,19 @@ export function AgendaEvento() {
                     setErrorGeneracion("");
                     setErrorPublicacion("");
                     setMensajePublicacion("");
+                    setErrorConfiguracion("");
+                    setMensajeConfiguracion("");
+                    setErrorRegeneracion("");
+                    setMensajeRegeneracion("");
+                    setConfiguracionModificada(false);
                   }}
-                  disabled={cargandoConferencias || conferencias.length === 0}
+                  disabled={
+                    cargandoConferencias ||
+                    guardandoConfiguracion ||
+                    generando ||
+                    regenerandoSesiones ||
+                    conferencias.length === 0
+                  }
                   className={CAMPO}
                 >
                   <option value="">
@@ -424,6 +711,62 @@ export function AgendaEvento() {
                   )}
               </div>
 
+              {cargandoConfiguracion && (
+                <p role="status" className="mt-4 text-sm text-muted">
+                  Consultando la configuración guardada…
+                </p>
+              )}
+              {errorCargaConfiguracion && (
+                <div
+                  role="alert"
+                  className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+                >
+                  <p>{errorCargaConfiguracion}</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setResultadoConfiguracion(null);
+                      setIntentoConfiguracion((intento) => intento + 1);
+                    }}
+                    className={BOTON_SECUNDARIO}
+                  >
+                    Reintentar
+                  </button>
+                </div>
+              )}
+              {agendaPublicada && (
+                <p
+                  role="status"
+                  className="mt-4 rounded-lg border border-pending-line bg-pending px-4 py-3 text-sm text-pending-fg"
+                >
+                  La agenda ya está publicada; su configuración no se puede
+                  modificar.
+                </p>
+              )}
+              {errorConfiguracion && (
+                <p
+                  role="alert"
+                  className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+                >
+                  {errorConfiguracion}
+                </p>
+              )}
+              {mensajeConfiguracion && (
+                <p
+                  role="status"
+                  className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+                >
+                  {mensajeConfiguracion}
+                </p>
+              )}
+              {configuracionActual && !configuracionActual.configurada && (
+                <p className="mt-4 text-sm text-muted">
+                  Esta conferencia aún no tiene una configuración de agenda
+                  guardada.
+                </p>
+              )}
+
+              <fieldset className="contents" disabled={formularioBloqueado}>
               <section
                 aria-labelledby="titulo-dias"
                 className="mt-7 rounded-xl border border-line bg-page p-4 sm:p-5"
@@ -444,7 +787,7 @@ export function AgendaEvento() {
                         ...actuales,
                         { id: nuevoId(), fecha: "" },
                       ]);
-                      setGuardadoLocal(false);
+                        marcarConfiguracionModificada();
                     }}
                     className={BOTON_SECUNDARIO}
                   >
@@ -470,7 +813,7 @@ export function AgendaEvento() {
                             setDias((actuales) =>
                               actuales.filter((item) => item.id !== dia.id),
                             );
-                            setGuardadoLocal(false);
+                            marcarConfiguracionModificada();
                           }}
                           aria-label={`Quitar día ${indice + 1}`}
                           className="rounded-full px-2 py-1 text-xs font-semibold text-muted transition hover:bg-soft hover:text-fg"
@@ -482,6 +825,9 @@ export function AgendaEvento() {
                         id={`dia-evento-${dia.id}`}
                         type="date"
                         value={dia.fecha}
+                        min={conferenciaSeleccionada?.fecha_inicio ?? ""}
+                        max={conferenciaSeleccionada?.fecha_fin ?? ""}
+                        required
                         onChange={(evento) => {
                           actualizarElemento(
                             setDias,
@@ -489,7 +835,7 @@ export function AgendaEvento() {
                             "fecha",
                             evento.target.value,
                           );
-                          setGuardadoLocal(false);
+                          marcarConfiguracionModificada();
                         }}
                         className={CAMPO}
                       />
@@ -516,9 +862,10 @@ export function AgendaEvento() {
                     etiqueta="Hora de inicio"
                     tipo="time"
                     valor={horaInicio}
+                    requerido
                     alCambiar={(evento) => {
                       setHoraInicio(evento.target.value);
-                      setGuardadoLocal(false);
+                      marcarConfiguracionModificada();
                     }}
                   />
                   <CampoTexto
@@ -526,9 +873,26 @@ export function AgendaEvento() {
                     etiqueta="Hora de cierre"
                     tipo="time"
                     valor={horaFin}
+                    requerido
                     alCambiar={(evento) => {
                       setHoraFin(evento.target.value);
-                      setGuardadoLocal(false);
+                      marcarConfiguracionModificada();
+                    }}
+                  />
+                </div>
+                <div className="mt-4 max-w-sm">
+                  <CampoTexto
+                    id="duracion-presentacion-agenda"
+                    etiqueta="Duración de cada presentación (minutos)"
+                    tipo="number"
+                    valor={duracionPresentacion}
+                    minimo="1"
+                    maximo="240"
+                    requerido
+                    ayuda="Por defecto son 30 minutos; el máximo permitido es 240."
+                    alCambiar={(evento) => {
+                      setDuracionPresentacion(evento.target.value);
+                      marcarConfiguracionModificada();
                     }}
                   />
                 </div>
@@ -554,7 +918,7 @@ export function AgendaEvento() {
                         ...actuales,
                         { id: nuevoId(), nombre: "" },
                       ]);
-                      setGuardadoLocal(false);
+                      marcarConfiguracionModificada();
                     }}
                     className={BOTON_SECUNDARIO}
                   >
@@ -572,6 +936,8 @@ export function AgendaEvento() {
                           id={`sala-agenda-${sala.id}`}
                           etiqueta={`Sala ${indice + 1}`}
                           valor={sala.nombre}
+                          requerido
+                          maximoCaracteres={100}
                           alCambiar={(evento) => {
                             actualizarElemento(
                               setSalas,
@@ -579,7 +945,7 @@ export function AgendaEvento() {
                               "nombre",
                               evento.target.value,
                             );
-                            setGuardadoLocal(false);
+                            marcarConfiguracionModificada();
                           }}
                         />
                       </div>
@@ -589,7 +955,7 @@ export function AgendaEvento() {
                           setSalas((actuales) =>
                             actuales.filter((item) => item.id !== sala.id),
                           );
-                          setGuardadoLocal(false);
+                          marcarConfiguracionModificada();
                         }}
                         aria-label={`Quitar sala ${indice + 1}`}
                         className="mb-1 rounded-full px-3 py-2 text-xs font-semibold text-muted transition hover:bg-soft hover:text-fg"
@@ -621,7 +987,7 @@ export function AgendaEvento() {
                         ...actuales,
                         { id: nuevoId(), hora: "", duracion: "" },
                       ]);
-                      setGuardadoLocal(false);
+                      marcarConfiguracionModificada();
                     }}
                     className={BOTON_SECUNDARIO}
                   >
@@ -639,6 +1005,7 @@ export function AgendaEvento() {
                         etiqueta={`Hora ${indice + 1}`}
                         tipo="time"
                         valor={descanso.hora}
+                        requerido
                         alCambiar={(evento) => {
                           actualizarElemento(
                             setDescansos,
@@ -646,7 +1013,7 @@ export function AgendaEvento() {
                             "hora",
                             evento.target.value,
                           );
-                          setGuardadoLocal(false);
+                          marcarConfiguracionModificada();
                         }}
                       />
                       <CampoTexto
@@ -654,6 +1021,8 @@ export function AgendaEvento() {
                         etiqueta="Duración (minutos)"
                         tipo="number"
                         valor={descanso.duracion}
+                        minimo="1"
+                        requerido
                         alCambiar={(evento) => {
                           actualizarElemento(
                             setDescansos,
@@ -661,7 +1030,7 @@ export function AgendaEvento() {
                             "duracion",
                             evento.target.value,
                           );
-                          setGuardadoLocal(false);
+                          marcarConfiguracionModificada();
                         }}
                       />
                       <button
@@ -670,7 +1039,7 @@ export function AgendaEvento() {
                           setDescansos((actuales) =>
                             actuales.filter((item) => item.id !== descanso.id),
                           );
-                          setGuardadoLocal(false);
+                          marcarConfiguracionModificada();
                         }}
                         aria-label={`Quitar descanso ${indice + 1}`}
                         className="mb-1 min-h-9 rounded-full px-3 py-2 text-xs font-semibold text-muted transition hover:bg-soft hover:text-fg"
@@ -681,6 +1050,7 @@ export function AgendaEvento() {
                   ))}
                 </div>
               </section>
+              </fieldset>
 
               <section
                 aria-labelledby="titulo-apoyo"
@@ -695,7 +1065,6 @@ export function AgendaEvento() {
                     checked={apoyoInteligente}
                     onChange={(evento) => {
                       setApoyoInteligente(evento.target.checked);
-                      setGuardadoLocal(false);
                     }}
                     className="checkbox checkbox-sm mt-0.5 shrink-0 rounded-md border-2 border-highlight/60 checked:border-brand checked:bg-brand checked:text-brand-fg"
                   />
@@ -714,13 +1083,20 @@ export function AgendaEvento() {
               <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
                 <button
                   type="submit"
-                  className="inline-flex min-h-11 items-center justify-center rounded-full border border-brand bg-brand px-6 text-sm font-semibold text-brand-fg transition-colors hover:border-brand-hover hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight"
+                  disabled={
+                    formularioBloqueado ||
+                    generando ||
+                    regenerandoSesiones
+                  }
+                  className="inline-flex min-h-11 items-center justify-center rounded-full border border-brand bg-brand px-6 text-sm font-semibold text-brand-fg transition-colors hover:border-brand-hover hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  Guardar borrador local
+                  {guardandoConfiguracion
+                    ? "Guardando configuración…"
+                    : "Guardar configuración"}
                 </button>
-                {guardadoLocal && (
+                {configuracionModificada && (
                   <p role="status" className="text-sm text-muted">
-                    Borrador actualizado en esta vista; no se ha persistido.
+                    Hay cambios sin guardar.
                   </p>
                 )}
               </div>
@@ -741,6 +1117,19 @@ export function AgendaEvento() {
                 {errorGeneracion && (
                   <p role="alert" className="mt-3 text-sm text-red-700">
                     {errorGeneracion}
+                  </p>
+                )}
+                {errorRegeneracion && (
+                  <p role="alert" className="mt-3 text-sm text-red-700">
+                    {errorRegeneracion}
+                  </p>
+                )}
+                {mensajeRegeneracion && (
+                  <p
+                    role="status"
+                    className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"
+                  >
+                    {mensajeRegeneracion}
                   </p>
                 )}
 
@@ -768,6 +1157,12 @@ export function AgendaEvento() {
                       </dd>
                     </div>
                     <div className="flex justify-between gap-3">
+                      <dt className="text-muted">Duración</dt>
+                      <dd className="font-semibold tabular-nums">
+                        {duracionPresentacion || 30} min
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-3">
                       <dt className="text-muted">Apoyo inteligente</dt>
                       <dd className="font-semibold">
                         {apoyoInteligente ? "Opcional activado" : "Desactivado"}
@@ -780,7 +1175,14 @@ export function AgendaEvento() {
                   type="button"
                   onClick={generarPropuesta}
                   disabled={
-                    generando || publicando || !idConferencia || agendaPublicada
+                    generando ||
+                    publicando ||
+                    guardandoConfiguracion ||
+                    regenerandoSesiones ||
+                    cargandoConfiguracion ||
+                    Boolean(errorCargaConfiguracion) ||
+                    !idConferencia ||
+                    agendaPublicada
                   }
                   className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-brand bg-brand px-5 text-sm font-semibold text-brand-fg transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-hover hover:bg-brand-hover hover:shadow-md disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-70"
                 >
@@ -796,6 +1198,30 @@ export function AgendaEvento() {
                       ? "Generando propuesta…"
                       : "Generar propuesta de agenda"}
                 </button>
+                <button
+                  type="button"
+                  onClick={regenerarSesiones}
+                  disabled={
+                    regenerandoSesiones ||
+                    generando ||
+                    guardandoConfiguracion ||
+                    cargandoConfiguracion ||
+                    !configuracionActual?.configurada ||
+                    configuracionModificada ||
+                    agendaPublicada
+                  }
+                  className="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-full border border-line bg-panel px-5 text-sm font-semibold text-fg transition-colors hover:border-brand hover:bg-soft disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {regenerandoSesiones
+                    ? "Actualizando sesiones…"
+                    : "Actualizar sesiones con nuevos avales"}
+                </button>
+                {configuracionModificada && (
+                  <p className="mt-2 text-xs text-muted">
+                    Guarda primero los cambios pendientes para poder actualizar
+                    las sesiones.
+                  </p>
+                )}
               </section>
 
               <section className="rounded-2xl border border-line bg-panel p-5 shadow-sm sm:p-6">

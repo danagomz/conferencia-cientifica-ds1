@@ -305,6 +305,66 @@ export async function consultarAgenda(idConferencia, token) {
   }
 }
 
+export async function consultarConfiguracionAgenda(idConferencia, token) {
+  const url = `${RUTA_CONFERENCIAS}${idConferencia}/configuracion-agenda/`;
+  try {
+    const respuesta = await axios.get(url, opcionesAutenticadas(token));
+    if (
+      !Array.isArray(respuesta.data?.dias) ||
+      !Array.isArray(respuesta.data?.salas) ||
+      !Array.isArray(respuesta.data?.descansos)
+    ) {
+      throw new Error(
+        "El servidor no devolvió la configuración esperada de la agenda.",
+      );
+    }
+    return respuesta.data;
+  } catch (error) {
+    crearErrorConferencia(
+      error,
+      "No se pudo consultar la configuración de la agenda.",
+    );
+  }
+}
+
+export async function guardarConfiguracionAgenda(
+  idConferencia,
+  configuracion,
+  token,
+) {
+  const url = `${RUTA_CONFERENCIAS}${idConferencia}/configuracion-agenda/`;
+  try {
+    const respuesta = await axios.put(url, configuracion, opcionesAutenticadas(token));
+    return respuesta.data;
+  } catch (error) {
+    crearErrorConferencia(
+      error,
+      "No se pudo guardar la configuración de la agenda.",
+    );
+  }
+}
+
+export async function regenerarSesionesAgenda(
+  idConferencia,
+  reemplazarPropuesta,
+  token,
+) {
+  const url = `${RUTA_CONFERENCIAS}${idConferencia}/configuracion-agenda/regenerar-sesiones/`;
+  try {
+    const respuesta = await axios.post(
+      url,
+      reemplazarPropuesta ? { reemplazar_propuesta: true } : {},
+      opcionesAutenticadas(token),
+    );
+    return respuesta.data;
+  } catch (error) {
+    crearErrorConferencia(
+      error,
+      "No se pudieron regenerar las sesiones de la agenda.",
+    );
+  }
+}
+
 export async function publicarAgenda(idConferencia, token) {
   const url = `${RUTA_CONFERENCIAS}${idConferencia}/publicar-agenda/`;
 
